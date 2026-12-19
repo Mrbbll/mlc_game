@@ -47,6 +47,9 @@ public final class ColorGame implements PartyGame {
         if(phase==1){if(elapsed>=deadline){phase=2;int decreases=Math.min(s.config.integer("maximum-decreases",0,28),round/s.config.integer("decrease-every-rounds",1,100));decision=Math.max(2,s.config.integer("decision-seconds",2,30)-decreases);deadline=elapsed+decision*20;}else if(elapsed%20==0)generate(s);}
         else if(phase==2){if(elapsed%20==0)for(Player p:s.survivors())p.sendActionBar(s.config.message("warning","round",round,"seconds",Math.max(0,(deadline-elapsed+19)/20),"target",target.name()));if(elapsed>=deadline){for(int i=0;i<board.length;i++)if(board[i]!=target)board[i]=Material.AIR;write=0;phase=0;deadline=elapsed+100;}}
     }
-    @Override public void eliminated(PartySession s,Player p){int left=s.survivors().size();if(left<=2)s.points(p,left==0?3:left==1?2:1);if(left==1)s.points(s.survivors().get(0),3);}
+    @Override public void eliminated(PartySession session, Player player) {
+        session.scoreElimination(player);
+    }
+
     @Override public void timeout(PartySession s){for(Player p:s.survivors())s.points(p,3);s.finish(s.survivors());}
 }

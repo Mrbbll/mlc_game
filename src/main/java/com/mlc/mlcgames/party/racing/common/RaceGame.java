@@ -16,7 +16,7 @@ public abstract class RaceGame implements PartyGame {
     protected final FinishOrder<UUID> order = new FinishOrder<>();
     protected Cuboid finish;
     private Set<Material> finishMaterials;
-    private int deadline = Integer.MAX_VALUE;
+    protected RaceClock raceClock;
 
     @Override public boolean lastPlayerWins() { return false; }
     @Override public void validate(PartyConfig config, PartyConfig.Arena arena) {
@@ -30,11 +30,12 @@ public abstract class RaceGame implements PartyGame {
         config.integer("finish-points.remaining", 0, 100);
     }
     @Override public void start(PartySession session) {
+        raceClock = new RaceClock(session.config.integer("max-seconds", 10, maximumDurationSeconds()));
         for (Player player : session.survivors()) starts.put(player.getUniqueId(), player.getLocation().clone());
     }
     @Override public void tick(PartySession session, int elapsed) {
         if (elapsed % 20 == 0) {
-            int remaining = Math.max(0, (Math.min(deadline, session.config.integer("max-seconds", 10, 7200) * 20) - elapsed + 19) / 20);
+            int remaining = raceClock.remainingSeconds(elapsed);
             for (Player player : session.players()) player.sendActionBar(session.config.message("race-status", "seconds", remaining, "finishers", order.count()));
         }
         for (Player player : List.copyOf(session.survivors())) {
@@ -42,7 +43,7 @@ public abstract class RaceGame implements PartyGame {
             if (finish.contains(feet.getBlockX(), feet.getBlockY(), feet.getBlockZ()) && finishMaterials.contains(feet.getBlock().getType())) complete(session, player);
             else if (session.config.rules.getStringList("elimination-blocks").contains(player.getLocation().getBlock().getType().name())) hazard(session, player);
         }
-        if (session.survivors().isEmpty() || elapsed >= deadline) timeout(session);
+        if (session.survivors().isEmpty() || raceClock.expired(elapsed)) timeout(session);
     }
     protected void complete(PartySession session, Player player) {
         int rank = order.finish(player.getUniqueId());
@@ -54,8 +55,8 @@ public abstract class RaceGame implements PartyGame {
         session.broadcast("race-finished", "player", player.getName(), "rank", rank, "points", points);
         int threshold = session.config.integer("shorten-after-finishers", 0, 64);
         if (threshold > 0 && rank == threshold) {
-            deadline = Math.min(deadline, session.elapsed() + session.config.integer("shortened-seconds", 1, 600) * 20);
-            session.broadcast("race-shortened", "seconds", session.config.integer("shortened-seconds", 1, 600));
+            int seconds = session.config.integer("shortened-seconds", 1, 600);
+            if (raceClock.shorten(session.elapsed(), seconds)) session.broadcast("race-shortened", "seconds", seconds);
         }
     }
     @Override public void hazard(PartySession session, Player player) {

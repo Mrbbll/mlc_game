@@ -11,6 +11,8 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.enchantments.Enchantment;
@@ -31,6 +33,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
@@ -68,6 +71,7 @@ import java.util.UUID;
  * represented as separate configured arenas; rule modes and team count are selected in game.yml.
  */
 public final class BedWarsGame implements PartyGame {
+    private static final NamespacedKey SCROLL_RESISTANCE = new NamespacedKey("mlcgames", "bedwars_scroll_resistance");
     private static final NamespacedKey XP_RESOURCE_KEY = Objects.requireNonNull(NamespacedKey.fromString("mlcgames:bedwars_xp_value"));
     private static final NamespacedKey CLASS_SELECTOR_KEY = Objects.requireNonNull(NamespacedKey.fromString("mlcgames:bedwars_class_selector"));
     private static final NamespacedKey MAGIC_MILK_KEY = Objects.requireNonNull(NamespacedKey.fromString("mlcgames:bedwars_magic_milk"));
@@ -234,7 +238,6 @@ public final class BedWarsGame implements PartyGame {
     private final Map<UUID, Integer> zombieExpiresAt = new HashMap<>();
     private final Map<UUID, Integer> trapImmunityExpiresAt = new HashMap<>();
     private final Map<UUID, Integer> invulnerableUntil = new HashMap<>();
-    private final Map<UUID, Double> previousKnockbackResistance = new HashMap<>();
     private final Map<UUID, Channel> returnChannels = new HashMap<>();
     private final Map<UUID, Integer> featherUseAt = new HashMap<>();
     private final Map<UUID, Integer> rescueCooldownUntil = new HashMap<>();
@@ -376,7 +379,6 @@ public final class BedWarsGame implements PartyGame {
         forgeNextAt.clear();
         trapInside.clear();
         invulnerableUntil.clear();
-        previousKnockbackResistance.clear();
         returnChannels.clear();
         featherUseAt.clear();
         rescueCooldownUntil.clear();
@@ -825,12 +827,8 @@ public final class BedWarsGame implements PartyGame {
         for (Map.Entry<UUID, Integer> entry : new ArrayList<>(invulnerableUntil.entrySet())) {
             if (elapsed < entry.getValue()) continue;
             Player player = Bukkit.getPlayer(entry.getKey());
-            Double old = previousKnockbackResistance.remove(entry.getKey());
-            if (player != null && old != null) {
-                var attribute = player.getAttribute(org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
-                if (attribute != null) attribute.setBaseValue(old);
-            }
-            invulnerableUntil.remove(entry.getKey());
+            if (player != null) clearInvulnerability(player);
+            else invulnerableUntil.remove(entry.getKey());
         }
         for (Map.Entry<UUID, Integer> entry : new ArrayList<>(featherUseAt.entrySet())) {
             Player player = Bukkit.getPlayer(entry.getKey());
@@ -1188,10 +1186,11 @@ public final class BedWarsGame implements PartyGame {
     }
 
     @Override public void hit(PartySession session, Player attacker, Player victim, EntityDamageByEntityEvent event) {
+        if (!isPlayable(attacker) || !isPlayable(victim) || team(attacker) == team(victim)) return;
+        if (invulnerableUntil.getOrDefault(victim.getUniqueId(), 0) > session.elapsed()) return;
         if (returnChannels.remove(victim.getUniqueId()) != null)
             victim.sendMessage(session.config.message("return-cancelled"));
         if (event.getFinalDamage() > 0) victim.removePotionEffect(PotionEffectType.INVISIBILITY);
-        if (!isPlayable(attacker) || !isPlayable(victim) || team(attacker) == team(victim)) return;
         attacker.removePotionEffect(PotionEffectType.INVISIBILITY);
         event.setCancelled(false);
     }
@@ -1210,11 +1209,15 @@ public final class BedWarsGame implements PartyGame {
     }
 
     @Override
+    public boolean allowMelee(Player player, Entity target) {
+        if (!isPlayable(player)) return false;
+        Integer owner = supportTeams.get(target.getUniqueId());
+        if (owner != null) return team(player) != owner;
+        return target instanceof Zombie || target instanceof org.bukkit.entity.Wither;
+    }
+
+    @Override
     public void entityDamage(PartySession session, EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player player && invulnerableUntil.getOrDefault(player.getUniqueId(), 0) > session.elapsed()) {
-            event.setCancelled(true);
-            return;
-        }
         Integer owner = supportTeams.get(event.getEntity().getUniqueId());
         if (owner == null) return;
         Player attacker = event instanceof EntityDamageByEntityEvent hit ? playerDamager(hit.getDamager()) : null;
@@ -1320,6 +1323,7 @@ public final class BedWarsGame implements PartyGame {
     }
 
     @Override public void eliminated(PartySession session, Player player) {
+        clearInvulnerability(player);
         finalOut.add(player.getUniqueId());
         respawnAt.remove(player.getUniqueId());
     }
@@ -1455,12 +1459,17 @@ public final class BedWarsGame implements PartyGame {
         }
     }
 
+    private void clearInvulnerability(Player player) {
+        invulnerableUntil.remove(player.getUniqueId());
+        var attribute = player.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
+        if (attribute != null) attribute.removeModifier(SCROLL_RESISTANCE);
+    }
+
     private void activateInvulnerability(PartySession session, Player player) {
         UUID id = player.getUniqueId();
-        var attribute = player.getAttribute(org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
-        if (attribute != null) {
-            previousKnockbackResistance.putIfAbsent(id, attribute.getBaseValue());
-            attribute.setBaseValue(1.0);
+        var attribute = player.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
+        if (attribute != null && attribute.getModifier(SCROLL_RESISTANCE) == null) {
+            attribute.addTransientModifier(new AttributeModifier(SCROLL_RESISTANCE, 1.0, AttributeModifier.Operation.ADD_NUMBER));
         }
         invulnerableUntil.put(id, session.elapsed() + 3 * 20);
         player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 3 * 20, 4, true, false));
@@ -1528,7 +1537,7 @@ public final class BedWarsGame implements PartyGame {
     }
 
     private void openShop(PartySession session, Player player, int page) {
-        ShopHolder holder = new ShopHolder();
+        ShopHolder holder = new ShopHolder(player.getUniqueId());
         Inventory inventory = Bukkit.createInventory(holder, 54, session.config.message("shop.title"));
         holder.inventory = inventory;
         List<Product> products = shopProducts();
@@ -1577,7 +1586,7 @@ public final class BedWarsGame implements PartyGame {
             player.sendMessage(session.config.message("class.already-selected"));
             return;
         }
-        ClassHolder holder = new ClassHolder();
+        ClassHolder holder = new ClassHolder(player.getUniqueId());
         Inventory inventory = Bukkit.createInventory(holder, 27, session.config.message("class.title"));
         holder.inventory = inventory;
         int[] slots = {10, 12, 14, 16};
@@ -1646,27 +1655,25 @@ public final class BedWarsGame implements PartyGame {
     @Override
     public boolean allowInventory(PartySession session, InventoryClickEvent event) {
         Inventory top = event.getView().getTopInventory();
+        int slot = event.getRawSlot();
         if (top.getHolder() instanceof ClassHolder holder) {
-            int rawSlot = event.getRawSlot();
-            if (rawSlot >= 0 && rawSlot < top.getSize() && event.getWhoClicked() instanceof Player player) {
-                Integer selected = holder.classes.get(rawSlot);
-                if (selected != null) selectClass(session, player, selected);
+            if (event.getWhoClicked() instanceof Player player && holder.viewer.equals(player.getUniqueId())
+                    && event.getClick() == ClickType.LEFT) {
+                Integer selected = holder.classes.get(slot);
+                if (selected != null) session.deferMenu(player, holder, () -> selectClass(session, player, selected));
             }
             return false;
         }
         if (top.getHolder() instanceof ShopHolder holder) {
-            int rawSlot = event.getRawSlot();
-            if (rawSlot >= 0 && rawSlot < top.getSize() && event.getClick().isLeftClick()) {
-                if (rawSlot == 45 && holder.page > 0 && event.getWhoClicked() instanceof Player player) {
-                    openShop(session, player, holder.page - 1);
-                    return false;
-                }
-                if (rawSlot == 53 && holder.page + 1 < holder.pageCount && event.getWhoClicked() instanceof Player player) {
-                    openShop(session, player, holder.page + 1);
-                    return false;
-                }
-                Product product = holder.products.get(rawSlot);
-                if (product != null && event.getWhoClicked() instanceof Player player) purchase(session, player, product, holder.page);
+            if (!(event.getWhoClicked() instanceof Player player) || !holder.viewer.equals(player.getUniqueId())
+                    || event.getClick() != ClickType.LEFT || slot < 0 || slot >= top.getSize()) return false;
+            if (slot == 45 && holder.page > 0) {
+                session.deferMenu(player, holder, () -> openShop(session, player, holder.page - 1));
+            } else if (slot == 53 && holder.page + 1 < holder.pageCount) {
+                session.deferMenu(player, holder, () -> openShop(session, player, holder.page + 1));
+            } else {
+                Product product = holder.products.get(slot);
+                if (product != null) session.deferMenu(player, holder, () -> purchase(session, player, product, holder.page));
             }
             return false;
         }
@@ -2013,7 +2020,10 @@ public final class BedWarsGame implements PartyGame {
     @Override
     public void stopped(PartySession session) {
         gameStarted = false;
-        for (Player player : session.players()) player.closeInventory();
+        for (Player player : session.players()) {
+            clearInvulnerability(player);
+            player.closeInventory();
+        }
         originalScoreboards.forEach((id, previous) -> {
             Player player = Bukkit.getPlayer(id);
             if (player != null && player.isOnline()) player.setScoreboard(previous);
@@ -2072,6 +2082,8 @@ public final class BedWarsGame implements PartyGame {
     }
 
     private static final class ShopHolder implements InventoryHolder {
+        private final UUID viewer;
+        private ShopHolder(UUID viewer) { this.viewer = viewer; }
         private Inventory inventory;
         private int page;
         private int pageCount;
@@ -2080,6 +2092,8 @@ public final class BedWarsGame implements PartyGame {
     }
 
     private static final class ClassHolder implements InventoryHolder {
+        private final UUID viewer;
+        private ClassHolder(UUID viewer) { this.viewer = viewer; }
         private Inventory inventory;
         private final Map<Integer, Integer> classes = new LinkedHashMap<>();
         @Override public Inventory getInventory() { return inventory; }

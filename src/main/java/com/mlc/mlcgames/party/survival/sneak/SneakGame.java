@@ -8,7 +8,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Pig;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -27,11 +26,9 @@ public final class SneakGame implements PartyGame {
     private final Map<UUID, Pig> mounts = new HashMap<>();
     private final Map<UUID, Material> colors = new HashMap<>();
     private final Map<Cell, Trail> trails = new LinkedHashMap<>();
-    private final List<UUID> eliminated = new ArrayList<>();
     private Cuboid floor;
     private int prepared;
     private int warmup;
-    private int playersAtStart;
 
     @Override public List<Cuboid> writableRegions(PartyConfig.Arena arena) { return List.of(arena.region("floor")); }
 
@@ -53,7 +50,6 @@ public final class SneakGame implements PartyGame {
     }
 
     @Override public void start(PartySession session) {
-        playersAtStart=session.survivors().size();
         warmup=session.config.integer("warmup-seconds",0,60)*20;
         List<Location> starts=new ArrayList<>(session.arena.spawns());
         Collections.shuffle(starts,random);
@@ -75,17 +71,24 @@ public final class SneakGame implements PartyGame {
     @Override public void tick(PartySession session,int elapsed) {
         if(warmup>0) { warmup--; if(warmup==0) session.broadcast("trail-start"); return; }
         for(Player player:session.survivors()) {
-            Pig pig=mounts.get(player.getUniqueId());
-            if(pig==null||!pig.isValid()||!player.isInsideVehicle()) {
-                Pig free=session.arena.world().getEntitiesByClass(Pig.class).stream().filter(session::owns)
-                        .filter(candidate->candidate.getPassengers().isEmpty()).min(Comparator.comparingDouble(p->p.getLocation().distanceSquared(player.getLocation()))).orElse(null);
-                if(free==null){session.eliminate(player);continue;}
-                mounts.put(player.getUniqueId(),free); free.addPassenger(player); pig=free;
+            Pig pig = mounts.get(player.getUniqueId());
+            if (pig == null || !pig.isValid()) {
+                session.eliminate(player);
+                continue;
             }
-            Block below=player.getLocation().getBlock().getRelative(BlockFace.DOWN);
-            if(Tag.WOOL.isTagged(below.getType())) { session.eliminate(player); continue; }
-            int x=pig.getLocation().getBlockX(),z=pig.getLocation().getBlockZ(),y=floor.minY();
-            if(x<floor.minX()||x>floor.maxX()||z<floor.minZ()||z>floor.maxZ()) { session.eliminate(player); continue; }
+            if (!pig.equals(player.getVehicle())) {
+                player.leaveVehicle();
+                if (!pig.addPassenger(player)) {
+                    session.eliminate(player);
+                    continue;
+                }
+            }
+            Location position = pig.getLocation();
+            int x = position.getBlockX(), z = position.getBlockZ(), y = floor.minY();
+            if (!floor.contains(x, y, z) || Tag.WOOL.isTagged(session.arena.world().getBlockAt(x, y, z).getType())) {
+                session.eliminate(player);
+                continue;
+            }
             boolean marked=trails.keySet().stream().anyMatch(c->Math.abs(c.x-x)<=1&&Math.abs(c.z-z)<=1);
             if(!marked) trails.put(new Cell(x,y,z),new Trail(colors.getOrDefault(player.getUniqueId(),Material.WHITE_WOOL),session.config.integer("trail-delay-ticks",1,40)));
         }
@@ -99,19 +102,11 @@ public final class SneakGame implements PartyGame {
         }
     }
 
-    @Override public void eliminated(PartySession session,Player player) {
-        mounts.remove(player.getUniqueId()); colors.remove(player.getUniqueId());
-        eliminated.add(player.getUniqueId());
-        if(session.survivors().size()==1) {
-            Player winner=session.survivors().get(0); session.points(winner,3);
-            if(!eliminated.isEmpty()) score(session,eliminated.get(eliminated.size()-1),2);
-            if(eliminated.size()>1) score(session,eliminated.get(eliminated.size()-2),1);
-            session.finish(List.of(winner));
-        } else if(session.survivors().isEmpty()) session.finish(List.of());
-    }
-
-    private void score(PartySession session,UUID id,int points) {
-        session.players().stream().filter(p->p.getUniqueId().equals(id)).findFirst().ifPresent(p->session.points(p,points));
+    @Override public void eliminated(PartySession session, Player player) {
+        Pig pig = mounts.remove(player.getUniqueId());
+        if (pig != null) pig.remove();
+        colors.remove(player.getUniqueId());
+        session.scoreElimination(player);
     }
 
     @Override public void timeout(PartySession session) {
@@ -120,5 +115,5 @@ public final class SneakGame implements PartyGame {
         session.finish(winners);
     }
 
-    @Override public void stopped(PartySession session) { trails.clear(); mounts.clear(); colors.clear(); eliminated.clear(); }
+    @Override public void stopped(PartySession session) { trails.clear(); mounts.clear(); colors.clear(); }
 }

@@ -10,7 +10,7 @@ import java.util.*;
 public final class HungerGame extends ChestSurvival {
     private int phase,next;
     @Override public boolean lastPlayerWins(){return false;}
-    @Override public void validate(PartyConfig c,PartyConfig.Arena a){validateLoot(c,a);a.group("chests");if(a.group("deathmatch").size()<c.integer("players.max",2,64))throw new IllegalArgumentException("deathmatch点位至少等于players.max");c.integer("grace-seconds",1,300);c.integer("refill-seconds",1,600);c.integer("deathmatch-seconds",10,600);}
+    @Override public void validate(PartyConfig c,PartyConfig.Arena a){validateLoot(c,a);validateSupplies(c, a, "chests");if(a.group("deathmatch").size()<c.integer("players.max",2,64))throw new IllegalArgumentException("deathmatch点位至少等于players.max");c.integer("grace-seconds",1,300);c.integer("refill-seconds",1,600);c.integer("deathmatch-seconds",10,600);}
     @Override public void start(PartySession s){for(Player p:s.survivors())p.setGameMode(GameMode.ADVENTURE);refill(s,"chests","hunger/chest",Material.BARREL);phase=0;next=s.elapsed()+s.config.integer("grace-seconds",1,300)*20;}
     @Override protected boolean pvp(PartySession s){return phase>=1&&phase!=4;}
     @Override public void tick(PartySession s,int elapsed){

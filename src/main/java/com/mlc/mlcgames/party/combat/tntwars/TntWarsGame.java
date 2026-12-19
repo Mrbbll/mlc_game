@@ -16,13 +16,12 @@ import java.util.*;
 public final class TntWarsGame extends TeamCombat {
     private NativeLoot loot;
     private final int[] rainUntil=new int[3];
-    private final Map<UUID,Player> owners=new HashMap<>();
     @Override public void validate(PartyConfig c,PartyConfig.Arena a){validateTeams(c,a);a.region("build");a.group("rain");loot=new NativeLoot(c);c.integer("supply-seconds",1,60);}
     @Override public List<Cuboid> writableRegions(PartyConfig.Arena a){return List.of(a.region("build"));}
     @Override public void start(PartySession s){assign(s);for(Player p:s.survivors()){spawn(s,p);p.setGameMode(GameMode.ADVENTURE);}}
     @Override public void tick(PartySession s,int elapsed){
-        if(elapsed%20!=0)return;
-        for(int t=0;t<2;t++){final int check=t;if(s.survivors().stream().noneMatch(p->team(p)==check)){finishTeam(s,1-t,2);return;}}
+        if (settleElimination(s)) return;
+        if (elapsed % 20 != 0) return;
         for(Player p:s.survivors()){
             p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,60,25,true,false));p.setGlowing(true);
             if(elapsed%(s.config.integer("supply-seconds",1,60)*20)==0)for(ItemStack i:loot.roll("tntwars/tnttool2"))p.getInventory().addItem(i);
@@ -52,7 +51,7 @@ public final class TntWarsGame extends TeamCombat {
         else if(kind==3){Creeper creeper=s.arena.world().spawn(l,Creeper.class);creeper.setMaxFuseTicks(rain?30:60);creeper.ignite();creeper.setAI(false);creeper.setInvulnerable(rain);entity=creeper;}
         else if(kind==4){LargeFireball ball=s.arena.world().spawn(l,LargeFireball.class);ball.setYield(rain?4:5);ball.setIsIncendiary(false);if(owner!=null)ball.setShooter(owner);ball.setDirection(velocity.clone().normalize().multiply(.4));entity=ball;}
         else {TNTPrimed tnt=s.arena.world().spawn(l,TNTPrimed.class);tnt.setFuseTicks(50);if(owner!=null)tnt.setSource(owner);entity=tnt;}
-        entity.setVelocity(velocity);s.track(entity);if(owner!=null)owners.put(entity.getUniqueId(),owner);
+        entity.setVelocity(velocity);s.track(entity);
     }
     @Override public boolean launch(PartySession s,Player p){
         // TNT bow launches one arrow with an eighty-tick fuse riding it.
@@ -77,5 +76,14 @@ public final class TntWarsGame extends TeamCombat {
         for(org.bukkit.block.Block b:List.copyOf(e.blockList()))if(s.writable(b))s.set(b,Material.AIR);
         e.blockList().clear();
     }
-    @Override public void timeout(PartySession s){s.finish(List.of());}
+    private boolean settleElimination(PartySession session) {
+        TeamResult result = TeamResult.evaluate(session.survivors(), this::team);
+        if (result == TeamResult.PLAYING) return false;
+        finishTeam(session, result.winner(), 2);
+        return true;
+    }
+
+    @Override public void timeout(PartySession session) {
+        if (!settleElimination(session)) session.finish(List.of());
+    }
 }

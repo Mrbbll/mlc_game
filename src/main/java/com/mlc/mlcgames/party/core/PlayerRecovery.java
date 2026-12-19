@@ -8,7 +8,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scoreboard.Scoreboard;
 
 import java.io.File;
@@ -31,12 +30,20 @@ public final class PlayerRecovery {
 
     public boolean pending(Player player) { return data.isConfigurationSection(player.getUniqueId().toString()); }
 
-    public void capture(Player player, Location exit) {
+    public void capture(Player player, Location exit, boolean saveRecipes) {
         if (pending(player)) throw new IllegalStateException("玩家仍有未恢复数据");
         String key = player.getUniqueId().toString();
-        saveLocation(key + ".exit", exit);
-        data.set(key + ".lobby-reset", true);
-        save();
+        try {
+            saveLocation(key + ".exit", exit);
+            data.set(key + ".lobby-reset", true);
+            if (saveRecipes) {
+                data.set(key + ".recipes", player.getDiscoveredRecipes().stream().map(NamespacedKey::toString).toList());
+            }
+            save();
+        } catch (RuntimeException failure) {
+            data.set(key, null);
+            throw failure;
+        }
         scoreboards.put(player.getUniqueId(), player.getScoreboard());
     }
 
@@ -68,23 +75,29 @@ public final class PlayerRecovery {
             player.setFallDistance(0);
         } else {
             // Existing recovery records still contain a player's original state.
-        List<?> contents = saved.getList("contents", List.of());
-        player.getInventory().setContents(contents.toArray(new ItemStack[0]));
-        player.setGameMode(GameMode.valueOf(saved.getString("mode", "ADVENTURE")));
-        player.setAllowFlight(saved.getBoolean("allow-flight"));
-        player.setFlying(saved.getBoolean("flying") && player.getAllowFlight());
-        player.clearActivePotionEffects();
-        for (Object effect : saved.getList("effects", List.of())) if (effect instanceof PotionEffect potion) player.addPotionEffect(potion);
-        player.setGlowing(saved.getBoolean("glowing"));
-        player.setHealth(Math.max(0.5, Math.min(saved.getDouble("health", 20), Objects.requireNonNull(player.getAttribute(Attribute.MAX_HEALTH)).getValue())));
-        player.setFoodLevel(saved.getInt("food", 20));
-        player.setSaturation((float) saved.getDouble("saturation"));
-        player.setExhaustion((float) saved.getDouble("exhaustion"));
-        player.setTotalExperience(saved.getInt("total-exp"));
-        player.setLevel(saved.getInt("level"));
-        player.setExp((float) saved.getDouble("exp"));
-        player.setFireTicks(saved.getInt("fire"));
-        player.setFallDistance((float) saved.getDouble("fall"));
+            List<?> contents = saved.getList("contents", List.of());
+            player.getInventory().setContents(contents.toArray(new ItemStack[0]));
+            player.setGameMode(GameMode.valueOf(saved.getString("mode", "ADVENTURE")));
+            player.setAllowFlight(saved.getBoolean("allow-flight"));
+            player.setFlying(saved.getBoolean("flying") && player.getAllowFlight());
+            player.clearActivePotionEffects();
+            for (Object effect : saved.getList("effects", List.of())) if (effect instanceof PotionEffect potion) player.addPotionEffect(potion);
+            player.setGlowing(saved.getBoolean("glowing"));
+            player.setHealth(Math.max(0.5, Math.min(saved.getDouble("health", 20), Objects.requireNonNull(player.getAttribute(Attribute.MAX_HEALTH)).getValue())));
+            player.setFoodLevel(saved.getInt("food", 20));
+            player.setSaturation((float) saved.getDouble("saturation"));
+            player.setExhaustion((float) saved.getDouble("exhaustion"));
+            player.setTotalExperience(saved.getInt("total-exp"));
+            player.setLevel(saved.getInt("level"));
+            player.setExp((float) saved.getDouble("exp"));
+            player.setFireTicks(saved.getInt("fire"));
+            player.setFallDistance((float) saved.getDouble("fall"));
+        }
+        if (saved.isList("recipes")) {
+            Set<String> original = new HashSet<>(saved.getStringList("recipes"));
+            List<NamespacedKey> extra = player.getDiscoveredRecipes().stream()
+                    .filter(recipe -> !original.contains(recipe.toString())).toList();
+            player.undiscoverRecipes(extra);
         }
         Scoreboard scoreboard = scoreboards.remove(player.getUniqueId());
         if (scoreboard != null) player.setScoreboard(scoreboard);

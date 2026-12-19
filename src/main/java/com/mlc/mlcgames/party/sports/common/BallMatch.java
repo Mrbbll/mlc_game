@@ -36,7 +36,8 @@ public abstract class BallMatch implements PartyGame {
         p.getInventory().clear(); p.getInventory().setBoots(s.item(Material.LEATHER_BOOTS,"items.boots"));
         for(int i=0;i<(dodge?4:serving?8:0);i++) { ItemStack item=s.item(dodge?Material.STICK:Material.LEATHER_BOOTS,"items.force"); var meta=item.getItemMeta(); meta.displayName(s.config.message("force","value",dodge?(i+1)*2:i+1)); item.setItemMeta(meta); p.getInventory().setItem(i,item); }
         p.getInventory().setItem(8,s.item(Material.CARROT_ON_A_STICK,"items.rush"));
-        p.getInventory().setItem(7,s.item(Material.CARROT_ON_A_STICK,"items.jump"));
+        // The eighth hotbar slot selects maximum power during a serve.
+        if (!serving) p.getInventory().setItem(7, s.item(Material.CARROT_ON_A_STICK, "items.jump"));
         var meta=s.item(Material.LEATHER_CHESTPLATE,"items.jersey"); var leather=(org.bukkit.inventory.meta.LeatherArmorMeta)meta.getItemMeta(); leather.setColor(teams.get(p.getUniqueId())==0?Color.BLUE:Color.RED); meta.setItemMeta(leather); p.getInventory().setChestplate(meta);
     }
     private void next(PartySession s) {
@@ -54,15 +55,37 @@ public abstract class BallMatch implements PartyGame {
             balls.add(new Ball(stand,interaction));
         }
         if(dodge) { phase=Phase.PLAY; deadline=s.elapsed()+s.config.integer("round-seconds",10,1800)*20; balls.forEach(this::randomMotion); }
-        else { phase=Phase.SERVE; serveTeam=lastScorer<0?random.nextInt(2):1-lastScorer; server=s.survivors().stream().filter(p->teams.get(p.getUniqueId())==serveTeam).map(Player::getUniqueId).findFirst().orElse(null); deadline=s.elapsed()+20*s.config.integer("serve-seconds",1,60); Player p=server==null?null:Bukkit.getPlayer(server);if(p!=null){kit(s,p,true);s.broadcast("serve","player",p.getName());} }
+        else beginServe(s, lastScorer);
     }
+
+    private void beginServe(PartySession session, int previousTeam) {
+        phase = Phase.SERVE;
+        serveTeam = previousTeam < 0 ? random.nextInt(2) : 1 - previousTeam;
+        deadline = session.elapsed() + 20 * session.config.integer("serve-seconds", 1, 60);
+        selectServer(session);
+    }
+
+    private void selectServer(PartySession session) {
+        server = null;
+        for (Player player : session.survivors()) {
+            if (teams.get(player.getUniqueId()) != serveTeam) continue;
+            server = player.getUniqueId();
+            kit(session, player, true);
+            session.broadcast("serve", "player", player.getName());
+            break;
+        }
+    }
+
     private void randomMotion(Ball ball) { ball.stand.setVelocity(new Vector((random.nextInt(301)-150)*.01,.5+random.nextInt(2)*.01,(random.nextInt(301)-150)*.01)); }
     @Override public void tick(PartySession s,int elapsed) {
         long membersA=s.players().stream().filter(p->teams.getOrDefault(p.getUniqueId(),-1)==0).count(),membersB=s.players().size()-membersA;
         if(membersA==0||membersB==0){int winner=membersA==membersB?-1:membersA>membersB?0:1;clear();List<Player>w=s.players().stream().filter(p->teams.getOrDefault(p.getUniqueId(),-2)==winner).toList();for(Player p:w)s.points(p,2);s.finish(w);return;}
         if(elapsed%20==0) {for(Player p:s.survivors()){int cd=Math.max(0,cooldowns.getOrDefault(p.getUniqueId(),0)-1);cooldowns.put(p.getUniqueId(),cd);p.setLevel(cd);if(!dodge)p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,40,1,true,false));p.sendActionBar(s.config.message("score","a",a,"b",b,"round",round,"seconds",Math.max(0,(deadline-elapsed+19)/20)));}}
         if(phase==Phase.BREAK) { if(elapsed>=deadline)spawn(s);return; }
-        if(phase==Phase.SERVE&&elapsed>=deadline) play(s);
+        if (phase == Phase.SERVE) {
+            if (elapsed >= deadline) play(s);
+            else if (server == null || !s.participating(server)) selectServer(s);
+        }
         Cuboid court=s.arena.region("court");
         for(Ball ball:List.copyOf(balls)) {
             if(!ball.stand.isValid())throw new IllegalStateException("球实体意外消失");
@@ -76,9 +99,13 @@ public abstract class BallMatch implements PartyGame {
                 for(Player p:List.copyOf(s.survivors())) {Location pl=p.getLocation();if(Math.abs(pl.getX()-l.getX())<=.4&&Math.abs(pl.getZ()-l.getZ())<=.4&&pl.getY()-l.getY()>=-1.8&&pl.getY()<=l.getY())s.eliminate(p);}
             } else {
                 if(in(s.arena.region("goal-a"),l)){winRound(s,1);return;}if(in(s.arena.region("goal-b"),l)){winRound(s,0);return;}
-                if(l.clone().subtract(0,.1,0).getBlock().getType()==Material.BLACK_WOOL||!in(court,l)) {
+                if (phase == Phase.PLAY && (l.clone().subtract(0, .1, 0).getBlock().getType() == Material.BLACK_WOOL || !in(court, l))) {
                     l.setX(Math.max(court.minX()+.5,Math.min(court.maxX()+.5,l.getX())));l.setZ(Math.max(court.minZ()+.5,Math.min(court.maxZ()+.5,l.getZ())));l.setY(s.arena.group("ball-centre").get(0).getY());ball.stand.teleport(l);ball.stand.setVelocity(new Vector());
-                    phase=Phase.SERVE;serveTeam=ball.lastTouch<0?random.nextInt(2):1-ball.lastTouch;server=s.survivors().stream().filter(p->teams.get(p.getUniqueId())==serveTeam).map(Player::getUniqueId).findFirst().orElse(null);deadline=elapsed+20*s.config.integer("serve-seconds",1,60);for(Player p:s.survivors())kit(s,p,p.getUniqueId().equals(server));
+                    if (l.clone().subtract(0, .1, 0).getBlock().getType() == Material.BLACK_WOOL) {
+                        ball.stand.teleport(s.arena.group("ball-centre").getFirst());
+                    }
+                    ball.interaction.teleport(ball.stand.getLocation());
+                    beginServe(s, ball.lastTouch);
                 }
                 if(l.getBlock().getType()==Material.COBWEB)ball.stand.setVelocity(ball.stand.getVelocity().setY(-2));
             }

@@ -33,7 +33,15 @@ public final class SurvivalGame extends ChestSurvival {
     }
     @Override public void tick(PartySession s,int elapsed){
         if(infection){
-            if(elapsed==s.config.integer("grace-seconds",1,600)*20&&!humans(s).isEmpty()){List<Player> h=humans(s);infect(s,h.get(new Random().nextInt(h.size())));}
+            int grace = s.config.integer("grace-seconds", 1, 600) * 20;
+            if (elapsed == grace && humans(s).size() > 1) {
+                List<Player> candidates = humans(s);
+                infect(s, candidates.get(new Random().nextInt(candidates.size())));
+            }
+            if (elapsed >= grace && zombies(s).isEmpty()) {
+                finish(s, humans(s));
+                return;
+            }
             if(humans(s).isEmpty()){finish(s,zombies(s));return;}
             if(elapsed>=rescue){finish(s,humans(s));return;}
             if(s.survivors().size()<=1){finish(s,humans(s));return;}

@@ -115,9 +115,11 @@ public final class ChairGame implements PartyGame {
     }
     @Override public void attackEntity(PartySession session, Player player, Entity target) { /* Source seats by right-click only. */ }
     @Override public void eliminated(PartySession session, Player player) {
-        int remaining = session.survivors().size();
-        if (remaining <= 2) session.points(player, session.config.integer(remaining <= 1 ? "rank-points.second" : "rank-points.third", 0, 100));
+        session.scoreElimination(player, session.config.integer("rank-points.first", 0, 100),
+                session.config.integer("rank-points.second", 0, 100),
+                session.config.integer("rank-points.third", 0, 100));
     }
+
     private void clearCarts() {
         for (Minecart cart : carts.keySet()) { cart.eject(); cart.remove(); }
         carts.clear();

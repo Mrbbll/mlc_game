@@ -81,15 +81,15 @@ public final class FaweJournal {
         Files.move(temporary, base.resolve("latest"), StandardCopyOption.REPLACE_EXISTING);
     }
 
-    public static FaweJournal begin(Path root, World world, List<Cuboid> regions, int limit) throws IOException {
+    public static Path requireTemplate(Path root, World world, List<Cuboid> regions, int limit) throws IOException {
         checkSize(regions, limit);
         Path base = root.resolve("templates").resolve(key(world.getUID(), regions));
-        Path latest = base.resolve("latest");
-        if (!Files.isRegularFile(latest)) throw new IllegalStateException("未保存场地结构，请先使用 /party save <游戏> [地图]");
-        String version = Files.readString(latest, StandardCharsets.UTF_8).trim();
-        UUID.fromString(version);
-        Path template = base.resolve(version);
-        for (int i = 0; i < regions.size(); i++) if (!Files.isRegularFile(template.resolve(i + ".schem"))) throw new IOException("场地结构文件缺失：" + template);
+        return TemplateFiles.requireLatest(base, regions.size());
+    }
+
+    public static FaweJournal begin(Path root, World world, List<Cuboid> regions, int limit) throws IOException {
+        Path template = requireTemplate(root, world, regions, limit);
+        String version = template.getFileName().toString();
         Files.createDirectories(root);
         Path marker = root.resolve("active.dat"), temporary = root.resolve("active.dat.tmp");
         if (Files.exists(marker)) throw new IOException("已有待恢复的场地记录");

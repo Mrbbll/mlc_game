@@ -26,7 +26,6 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class OneArrowGame implements PartyGame {
     private static final NamespacedKey ITEM_KEY = NamespacedKey.fromString("mlcgames:party_one_arrow_item");
     private static final NamespacedKey WEAPON_KEY = NamespacedKey.fromString("mlcgames:party_one_arrow_weapon");
-    private final Map<UUID, Integer> ranks = new HashMap<>();
     private final Map<UUID, Integer> forcedInvisibleUntil = new HashMap<>();
     private final Set<UUID> sneakInvisible = new HashSet<>();
     private int nextDrop;
@@ -43,7 +42,6 @@ public final class OneArrowGame implements PartyGame {
     @Override public int maximumDurationSeconds() { return 3600; }
 
     @Override public void start(PartySession session) {
-        ranks.clear();
         forcedInvisibleUntil.clear();
         sneakInvisible.clear();
         nextDrop = session.config.integer("tool-drop-interval-seconds", 1, 120) * 20;
@@ -215,17 +213,9 @@ public final class OneArrowGame implements PartyGame {
     }
 
     @Override public void eliminated(PartySession session, Player player) {
-        int remaining = session.survivors().size();
-        if (remaining <= 2 && !ranks.containsKey(player.getUniqueId())) {
-            int points = remaining == 2 ? 1 : remaining == 1 ? 2 : 0;
-            if (points > 0) { ranks.put(player.getUniqueId(), points); session.points(player, points); }
-        }
-        if (remaining == 1) {
-            Player winner = session.survivors().get(0);
-            ranks.put(winner.getUniqueId(), 3);
-            session.points(winner, 3);
-        }
+        session.scoreElimination(player);
     }
+
 
     private boolean marked(ItemStack item, String value) {
         return item.getItemMeta() != null && value.equals(item.getItemMeta().getPersistentDataContainer().get(ITEM_KEY, PersistentDataType.STRING));
@@ -233,7 +223,6 @@ public final class OneArrowGame implements PartyGame {
 
     @Override public void stopped(PartySession session) {
         for (Player player : session.players()) player.removePotionEffect(PotionEffectType.INVISIBILITY);
-        ranks.clear();
         forcedInvisibleUntil.clear();
         sneakInvisible.clear();
     }

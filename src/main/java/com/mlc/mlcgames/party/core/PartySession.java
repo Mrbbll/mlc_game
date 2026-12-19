@@ -6,6 +6,7 @@ import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -19,6 +20,7 @@ public final class PartySession {
     public final PartyConfig.Arena arena;
     public final PartyGame game;
     private final PartyModule module;
+    private final MenuActions menuActions = new MenuActions();
     private final Set<UUID> participants = new LinkedHashSet<>();
     private final Set<UUID> alive = new LinkedHashSet<>();
     private final Set<UUID> entities = new HashSet<>();
@@ -30,7 +32,8 @@ public final class PartySession {
     private int elapsed;
     private int mutationTick = -1;
     private int applied;
-    private final Map<Block, org.bukkit.block.data.BlockData> changes = new LinkedHashMap<>();
+    private final LinkedHashMap<Block, org.bukkit.block.data.BlockData> changes = new LinkedHashMap<>();
+    private final EliminationScores eliminationScores = new EliminationScores();
     private final Map<UUID, Integer> scores = new LinkedHashMap<>();
     private Set<UUID> winners = Set.of();
     private boolean settled;
@@ -55,7 +58,8 @@ public final class PartySession {
     public List<Cuboid> writableRegions() { return writable; }
     public int elapsed() { return elapsed; }
     public boolean active(Player player) { return alive.contains(player.getUniqueId()) && (state == State.RUNNING || state == State.READY); }
-    public boolean member(Player player) { return participants.contains(player.getUniqueId()); }
+    public boolean member(Player player) { return participating(player.getUniqueId()); }
+    public boolean participating(UUID id) { return participants.contains(id); }
     public List<Player> players() { return participants.stream().map(Bukkit::getPlayer).filter(Objects::nonNull).toList(); }
     public List<Player> survivors() { return alive.stream().map(Bukkit::getPlayer).filter(Objects::nonNull).toList(); }
     public boolean writable(Block block) {
@@ -83,6 +87,16 @@ public final class PartySession {
         if (value < 0 || value > 10000 || !member(player)) throw new IllegalArgumentException("非法比赛积分");
         scores.put(player.getUniqueId(), value);
     }
+    public void scoreElimination(Player player) {
+        scoreElimination(player, 3, 2, 1);
+    }
+
+    public void scoreElimination(Player player, int first, int second, int third) {
+        if (!member(player)) throw new IllegalArgumentException("非参赛玩家");
+        eliminationScores.record(Bukkit.getCurrentTick(), player.getUniqueId(), List.copyOf(alive), scores,
+                first, second, third);
+    }
+
     public void retire(Player player) {
         if (!alive.remove(player.getUniqueId())) return;
         player.leaveVehicle();
@@ -95,7 +109,15 @@ public final class PartySession {
         if (state != State.WAITING) throw new IllegalStateException(config.text("already-running"));
         if (participants.size() >= config.integer("players.max", 2, 64)) throw new IllegalStateException(config.text("full"));
         player.closeInventory();
-        module.recovery().capture(player, arena.exit());
+        // A cancelled waiting-room teleport must not commit a lobby reset.
+        Location origin = player.getLocation();
+        if (!player.teleport(arena.waiting())) throw new IllegalStateException(config.text("teleport-failed"));
+        try {
+            module.recovery().capture(player, arena.exit(), game.unlockRecipes());
+        } catch (RuntimeException failure) {
+            if (!player.teleport(origin)) failure.addSuppressed(new IllegalStateException(config.text("teleport-failed")));
+            throw failure;
+        }
         participants.add(player.getUniqueId());
         player.getInventory().clear();
         player.clearActivePotionEffects();
@@ -104,12 +126,16 @@ public final class PartySession {
         player.setFallDistance(0);
         player.setGameMode(GameMode.ADVENTURE);
         player.setAllowFlight(false);
-        if (!player.teleport(arena.waiting())) {
-            participants.remove(player.getUniqueId());
-            module.recovery().restore(player);
-            throw new IllegalStateException(config.text("teleport-failed"));
-        }
         broadcast("joined", "player", player.getName(), "count", participants.size());
+    }
+
+    public void checkTemplate() {
+        try {
+            FaweJournal.requireTemplate(new File(module.plugin().getDataFolder(), "party/recovery").toPath(),
+                    arena.world(), writable, config.integer("limits.max-snapshot-blocks", 1, 1000000));
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("无法读取场地结构，请重新保存", e);
+        }
     }
 
     public void start() {
@@ -123,12 +149,23 @@ public final class PartySession {
         broadcast("preparing");
     }
 
+    public void deferMenu(Player viewer, InventoryHolder menu, Runnable action) {
+        menuActions.submit(viewer.getUniqueId(), () -> {
+            if (viewer.isOnline() && active(viewer) && viewer.getOpenInventory().getTopInventory().getHolder() == menu) {
+                action.run();
+            }
+        });
+    }
+
     public void tick() throws Exception {
         int budget = config.integer("limits.blocks-per-tick", 1, 2000);
         if (state != State.ENDING && state != State.RESETTING) {
             // Defer excess writes instead of allowing a volley of arrows to spike one tick.
-            List<Map.Entry<Block, org.bukkit.block.data.BlockData>> queued = new ArrayList<>(changes.entrySet());
-            for (Map.Entry<Block, org.bukkit.block.data.BlockData> entry : queued.subList(0, Math.min(queued.size(), budget))) setData(entry.getKey(), entry.getValue());
+            int remaining = mutationTick == Bukkit.getCurrentTick() ? budget - applied : budget;
+            for (int i = 0; i < remaining && !changes.isEmpty(); i++) {
+                var entry = changes.pollFirstEntry();
+                setData(entry.getKey(), entry.getValue());
+            }
         }
         if (state == State.PREPARING) {
             if (game.prepare(this, budget) && changes.isEmpty()) {
@@ -138,14 +175,21 @@ public final class PartySession {
             return;
         }
         if (state == State.READY) {
+            menuActions.drain();
+            if (state != State.READY) return;
             boolean ready = game.ready(this);
             if (state == State.READY && ready) { state = State.COUNTDOWN; ticks = config.integer("countdown-seconds", 1, 60) * 20; }
             return;
         }
         if (state == State.RESETTING || state == State.ENDING) {
             if (journal == null || journal.restore()) {
-                if (state == State.RESETTING) { state = State.RUNNING; afterReset.run(); afterReset = null; }
-                else {
+                if (state == State.RESETTING) {
+                    state = State.RUNNING;
+                    // The callback can schedule another reset if the next player has left.
+                    Runnable resume = afterReset;
+                    afterReset = null;
+                    resume.run();
+                } else {
                     if (journal != null) journal.delete();
                     module.finished(this);
                 }
@@ -164,12 +208,15 @@ public final class PartySession {
             return;
         }
         if (state != State.RUNNING) return;
+        menuActions.drain();
+        if (state != State.RUNNING) return;
         elapsed++;
         // Evaluate all players first so simultaneous elimination yields a draw.
         for (Player player : List.copyOf(survivors())) {
             boolean eliminated = !arena.contains(player.getLocation()) || player.isDead();
             for (int depth = 1; depth <= config.integer("elimination-depth", 1, 2); depth++) eliminated |= config.rules.getStringList("elimination-blocks").contains(player.getLocation().subtract(0, depth, 0).getBlock().getType().name());
             if (eliminated) game.hazard(this, player);
+            if (state != State.RUNNING) return;
         }
         if (game.lastPlayerWins() && alive.size() <= 1) { finish(survivors()); return; }
         if (elapsed >= config.integer("max-seconds", 10, game.maximumDurationSeconds()) * 20) { game.timeout(this); return; }
@@ -241,6 +288,7 @@ public final class PartySession {
         state = State.ENDING;
         try { game.stopped(this); }
         catch (RuntimeException e) { module.plugin().getLogger().warning("小游戏清理失败，继续恢复场地：" + e.getMessage()); }
+        menuActions.clear();
         changes.clear();
         alive.clear();
         cleanEntities();
@@ -253,6 +301,7 @@ public final class PartySession {
 
     public void resetRound(Runnable next) {
         state = State.RESETTING;
+        menuActions.clear();
         changes.clear();
         afterReset = next;
         cleanEntities();

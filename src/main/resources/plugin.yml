@@ -6,7 +6,7 @@ authors: [ Mr_bl ]
 commands:
   party:
     description: 独立派对小游戏
-    usage: /party <list|join|leave|start|stop|check|reload>
+    usage: /party [menu|list|join|leave|start|stop|check|save|reload]
   reload:
     description: 重载
   bankgameprepare:

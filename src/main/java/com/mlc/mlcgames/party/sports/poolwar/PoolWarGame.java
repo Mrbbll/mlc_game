@@ -83,8 +83,9 @@ public final class PoolWarGame implements PartyGame {
                 .setY(session.config.number("knockback.vertical", 0, 2)));
     }
     @Override public void eliminated(PartySession session, Player player) {
-        int left = session.survivors().size();
-        if (left <= 2) session.points(player, session.config.integer("rank-points." + (left == 0 ? "first" : left == 1 ? "second" : "third"), 0, 100));
-        if (left == 1) session.points(session.survivors().getFirst(), session.config.integer("rank-points.first", 0, 100));
+        session.scoreElimination(player, session.config.integer("rank-points.first", 0, 100),
+                session.config.integer("rank-points.second", 0, 100),
+                session.config.integer("rank-points.third", 0, 100));
     }
+
 }

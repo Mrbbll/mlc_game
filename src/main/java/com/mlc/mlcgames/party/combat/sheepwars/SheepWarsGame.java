@@ -1,6 +1,7 @@
 package com.mlc.mlcgames.party.combat.sheepwars;
 
 import com.mlc.mlcgames.party.core.*;
+import com.mlc.mlcgames.party.combat.common.TeamResult;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.entity.*;
@@ -27,7 +28,25 @@ public final class SheepWarsGame implements PartyGame {
     @Override public void start(PartySession s){List<Player>p=new ArrayList<>(s.players());Collections.shuffle(p);int[] index={0,0};for(int i=0;i<p.size();i++){Player player=p.get(i);player.setGameMode(GameMode.SURVIVAL);int team=i%2;teams.put(player.getUniqueId(),team);player.teleport(s.arena.teamSpawns().get(team==0?"a":"b").get(index[team]++));player.getInventory().setItem(0,s.item(Material.WOODEN_SWORD,"items.sword"));player.getInventory().setItem(1,s.item(Material.BOW,"items.bow"));player.getInventory().setItem(2,new ItemStack(team==0?Material.BLUE_WOOL:Material.RED_WOOL,3));player.getInventory().setItem(35,new ItemStack(Material.ARROW));ItemStack chest=s.item(Material.LEATHER_CHESTPLATE,"items.chest");LeatherArmorMeta meta=(LeatherArmorMeta)chest.getItemMeta();meta.setColor(team==0?Color.BLUE:Color.RED);chest.setItemMeta(meta);chest.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.BLAST_PROTECTION,15);player.getInventory().setChestplate(chest);player.getInventory().setBoots(s.item(Material.LEATHER_BOOTS,"items.boots"));}}
     private ItemStack token(PartySession s,Kind kind){ItemStack item=s.item(Material.PAPER,"items."+kind.name().toLowerCase(Locale.ROOT));var meta=item.getItemMeta();meta.getPersistentDataContainer().set(TYPE,PersistentDataType.STRING,kind.name());item.setItemMeta(meta);return item;}
     private Kind kind(ItemStack item){if(item==null||!item.hasItemMeta())return null;String value=item.getItemMeta().getPersistentDataContainer().get(TYPE,PersistentDataType.STRING);return value==null?null:Kind.valueOf(value);}
-    @Override public void tick(PartySession s,int elapsed){if(elapsed%20==0){int seconds=elapsed/20;for(Player p:s.survivors()){if(seconds%5==1){p.getInventory().addItem(new ItemStack(teams.get(p.getUniqueId())==0?Material.BLUE_WOOL:Material.RED_WOOL));p.getInventory().setItem(35,new ItemStack(Material.ARROW));}if(seconds%10==1){int roll=random.nextInt(23);Kind k=roll<=8?Kind.SMALL:roll<=12?Kind.BIG:roll==13?Kind.RIDER:roll<=17?Kind.HEALTH:roll<=20?Kind.EARTHQUAKE:Kind.BLACKHOLE;p.getInventory().addItem(token(s,k));}p.sendActionBar(s.config.message("status","seconds",seconds));}settleIfGone(s);}
+    @Override public void tick(PartySession s, int elapsed) {
+        if (settleElimination(s)) return;
+        if (elapsed % 20 == 0) {
+            int seconds = elapsed / 20;
+            for (Player player : s.survivors()) {
+                if (seconds % 5 == 1) {
+                    Material wool = teams.get(player.getUniqueId()) == 0 ? Material.BLUE_WOOL : Material.RED_WOOL;
+                    player.getInventory().addItem(new ItemStack(wool));
+                    player.getInventory().setItem(35, new ItemStack(Material.ARROW));
+                }
+                if (seconds % 10 == 1) {
+                    int roll = random.nextInt(23);
+                    Kind kind = roll <= 8 ? Kind.SMALL : roll <= 12 ? Kind.BIG : roll == 13 ? Kind.RIDER
+                            : roll <= 17 ? Kind.HEALTH : roll <= 20 ? Kind.EARTHQUAKE : Kind.BLACKHOLE;
+                    player.getInventory().addItem(token(s, kind));
+                }
+                player.sendActionBar(s.config.message("status", "seconds", seconds));
+            }
+        }
         for(Iterator<Shot>it=shots.iterator();it.hasNext();){Shot shot=it.next();if(!shot.sheep.isValid()){it.remove();continue;}Location l=shot.sheep.getLocation();if(!s.arena.contains(l)){shot.sheep.remove();it.remove();continue;}
             if(!shot.triggered){if(shot.gravity){Vector velocity=shot.sheep.getVelocity();if(velocity.lengthSquared()<.03)trigger(s,shot);}else{for(int i=0;i<6&&!shot.triggered;i++){Location front=shot.sheep.getLocation().add(shot.direction);boolean collision=front.getBlock().getType().isSolid()||s.survivors().stream().anyMatch(p->!p.getUniqueId().equals(shot.owner)&&p.getLocation().distanceSquared(front)<1);if(collision)trigger(s,shot);else shot.sheep.teleport(shot.sheep.getLocation().add(shot.direction.clone().multiply(.25)));}}}
             else {int age=elapsed-shot.triggerTick;if(shot.kind==Kind.HEALTH&&age%40==0)for(Player p:s.survivors())if(p.getLocation().distanceSquared(l)<=25)p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,40,3,true,false));
@@ -56,7 +75,19 @@ public final class SheepWarsGame implements PartyGame {
         s.arena.world().spawnParticle(Particle.EXPLOSION,l,1);s.arena.world().playSound(l,Sound.ENTITY_GENERIC_EXPLODE,1,1);
     }
     private double exposure(PartySession s,Location source,Player p){org.bukkit.util.BoundingBox box=p.getBoundingBox();double sx=1/(box.getWidthX()*2+1),sy=1/(box.getHeight()*2+1),sz=1/(box.getWidthZ()*2+1);int clear=0,total=0;double ox=(1-Math.floor(1/sx)*sx)/2,oz=(1-Math.floor(1/sz)*sz)/2;for(double x=0;x<=1;x+=sx)for(double y=0;y<=1;y+=sy)for(double z=0;z<=1;z+=sz){Location sample=new Location(s.arena.world(),box.getMinX()+x*box.getWidthX()+ox,box.getMinY()+y*box.getHeight(),box.getMinZ()+z*box.getWidthZ()+oz);Vector vector=source.toVector().subtract(sample.toVector());double distance=vector.length();if(distance<.0001||s.arena.world().rayTraceBlocks(sample,vector.normalize(),distance,FluidCollisionMode.NEVER,true)==null)clear++;total++;}return total==0?0:(double)clear/total;}
-    private void settleIfGone(PartySession s){long a=s.survivors().stream().filter(p->teams.get(p.getUniqueId())==0).count(),b=s.survivors().size()-a;if(a==0||b==0){int winner=a==b?-1:a>b?0:1;List<Player>w=s.players().stream().filter(p->teams.get(p.getUniqueId())==winner).toList();for(Player p:w)s.points(p,2);s.finish(w);}}
-    @Override public void timeout(PartySession s){s.finish(List.of());}
+    private boolean settleElimination(PartySession session) {
+        TeamResult result = TeamResult.evaluate(session.survivors(), player -> teams.get(player.getUniqueId()));
+        if (result == TeamResult.PLAYING) return false;
+        int team = result.winner();
+        List<Player> winners = session.players().stream().filter(p -> teams.get(p.getUniqueId()) == team).toList();
+        for (Player player : winners) session.points(player, 2);
+        session.finish(winners);
+        return true;
+    }
+
+    @Override public void timeout(PartySession session) {
+        if (!settleElimination(session)) session.finish(List.of());
+    }
+
     private static class Shot{final Sheep sheep;final UUID owner;final Kind kind;final boolean gravity;final Vector direction;boolean triggered;int triggerTick;Shot(Sheep s,UUID o,Kind k,boolean g,Vector d){sheep=s;owner=o;kind=k;gravity=g;direction=d.clone();}}
 }

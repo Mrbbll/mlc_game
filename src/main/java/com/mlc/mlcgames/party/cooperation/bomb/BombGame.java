@@ -21,7 +21,6 @@ public final class BombGame implements PartyGame {
     private int level,endLevel,deadline,resumeAt;
     private Player current;
     private Cuboid field;
-    private boolean retry;
     @Override public void validate(PartyConfig c,PartyConfig.Arena a){
         long volume=0;
         for(int i=1;i<=6;i++){Cuboid region=a.region("level-"+i);volume+=region.volume();if(region.volume()>10000)throw new IllegalArgumentException("每个拆弹关卡最多10000方块");boolean shrieker=false,sensor=false;for(int x=region.minX();x<=region.maxX();x++)for(int z=region.minZ();z<=region.maxZ();z++){Material material=a.world().getBlockAt(x,region.minY(),z).getType();shrieker|=material==Material.SCULK_SHRIEKER;sensor|=material==Material.SCULK_SENSOR;}if(!shrieker||!sensor)throw new IllegalArgumentException("每关最低层至少放置一个幽匿尖啸体和潜声传感器");}
@@ -47,7 +46,6 @@ public final class BombGame implements PartyGame {
         deadline=s.elapsed()+s.config.integer("turn-seconds",10,600)*20;restore(s,false);
     }
     private void restore(PartySession s,boolean sameTurn){
-        retry=sameTurn;
         s.resetRound(()->{
             s.resetPlayers();for(Player p:s.players()){p.getInventory().clear();p.setGameMode(GameMode.SPECTATOR);p.teleport(s.arena.spectator());}
             if(current==null||!s.member(current)){next(s);return;}

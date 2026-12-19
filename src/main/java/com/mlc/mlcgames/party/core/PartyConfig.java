@@ -99,6 +99,12 @@ public final class PartyConfig {
         return new ThresholdTable(entries);
     }
 
+    public List<String> configuredMaps() {
+        ConfigurationSection maps = locations.getConfigurationSection("maps");
+        if (maps == null) return List.of();
+        return maps.getKeys(false).stream().filter(key -> maps.getBoolean(key + ".configured")).toList();
+    }
+
     public Arena arena(String name) {
         if (!rules.getBoolean("enabled")) throw new IllegalArgumentException(text("disabled"));
         ConfigurationSection map = locations.getConfigurationSection("maps." + name);
@@ -197,6 +203,18 @@ public final class PartyConfig {
             if (result == null) throw new IllegalArgumentException("locations.yml 缺少 regions." + key);
             return result;
         }
+        /** Block writes and container refills must stay inside the saved region. */
+        public List<Location> blocksIn(String group, String region) {
+            Cuboid area = region(region);
+            List<Location> points = group(group);
+            for (Location point : points) {
+                if (!area.contains(point.getBlockX(), point.getBlockY(), point.getBlockZ())) {
+                    throw new IllegalArgumentException("points.groups." + group + " 必须位于 regions." + region + " 内");
+                }
+            }
+            return points;
+        }
+
         public List<Location> group(String key) {
             List<Location> result = groups.get(key);
             if (result == null || result.isEmpty()) throw new IllegalArgumentException("locations.yml 缺少 points.groups." + key + " 点位列表");

@@ -16,7 +16,10 @@ public abstract class ChaseRounds implements PartyGame {
     @Override public void start(PartySession s){for(Player p:s.players()){unused.add(p.getUniqueId());coins.put(p.getUniqueId(),initialCoins());}next(s);}
     protected int initialCoins(){return 0;}
     protected void next(PartySession s){
-        running=false;hunters.clear();runners.clear();unused.removeIf(id->{Player p=Bukkit.getPlayer(id);return p==null||!s.member(p);});
+        running = false;
+        hunters.clear();
+        runners.clear();
+        unused.removeIf(id -> !s.participating(id));
         if(unused.isEmpty()||s.players().size()<2){settle(s);return;}
         s.resetRound(()->{s.resetPlayers();prepareRound(s);readyAt=s.elapsed()+s.config.integer("between-round-seconds",1,30)*20;s.broadcast("round-pause","seconds",s.config.integer("between-round-seconds",1,30));});
     }
@@ -40,9 +43,19 @@ public abstract class ChaseRounds implements PartyGame {
     protected void onCaught(PartySession s,Player p){}
     protected void roundOver(PartySession s){next(s);}
     protected boolean advance(PartySession s,int elapsed){
-        if(!running){if(elapsed>=readyAt)beginRound(s);return false;}
-        runners.removeIf(id->{Player p=Bukkit.getPlayer(id);return p==null||!s.member(p);});
-        if(elapsed>=endsAt||runners.isEmpty()){roundOver(s);return false;}
+        if (!running) {
+            if (elapsed < readyAt || s.mutationsPending()) return false;
+            unused.removeIf(id -> !s.participating(id));
+            if (unused.isEmpty() || s.players().size() < 2) settle(s);
+            else beginRound(s);
+            return false;
+        }
+        runners.removeIf(id -> !s.participating(id));
+        hunters.removeIf(id -> !s.participating(id));
+        if (elapsed >= endsAt || runners.isEmpty() || hunters.isEmpty()) {
+            roundOver(s);
+            return false;
+        }
         if(elapsed%20==0)for(Player p:s.players())p.sendActionBar(s.config.message("status","seconds",(endsAt-elapsed+19)/20,"coins",coins.getOrDefault(p.getUniqueId(),0)));
         return true;
     }

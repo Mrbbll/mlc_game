@@ -58,7 +58,10 @@ public final class DisasterSnowGame implements PartyGame {
     @Override public boolean retainFishingHook(){return true;}
     @Override public void environmentalDamage(PartySession s,Player p,EntityDamageEvent e){e.setCancelled(false);}
     @Override public void projectile(PartySession s,ProjectileHitEvent e){Location l=e.getEntity().getLocation();if(e.getEntity() instanceof Arrow||e.getEntity() instanceof Snowball)for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){Block b=l.clone().add(x,y,z).getBlock();if(s.writable(b)&&b.getType()==Material.SNOW_BLOCK)s.set(b,Material.AIR);}}
-    @Override public void eliminated(PartySession s,Player p){int left=s.survivors().size();if(left<=2)s.points(p,left==0?3:left==1?2:1);if(left==1)s.points(s.survivors().get(0),3);}
+    @Override public void eliminated(PartySession session, Player player) {
+        session.scoreElimination(player);
+    }
+
     @Override public void timeout(PartySession s){for(Player p:s.survivors())s.points(p,3);s.finish(s.survivors());}
     private static class Drop{final BlockDisplay visual;final int kind;double y,velocity;Drop(BlockDisplay v,double y,int k){visual=v;this.y=y;kind=k;}}
 }

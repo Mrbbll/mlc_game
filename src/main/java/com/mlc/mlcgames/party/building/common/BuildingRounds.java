@@ -55,7 +55,14 @@ public abstract class BuildingRounds implements PartyGame {
         });
     }
     protected boolean readyToPlay(PartySession s,int elapsed){
-        if(awaitingBuild){if(elapsed<transition)return false;awaitingBuild=false;begin(s);}
+        if (!awaitingBuild) return true;
+        if (elapsed < transition || s.mutationsPending()) return false;
+        awaitingBuild = false;
+        if (builder == null || !s.member(builder) || s.players().size() < 2) {
+            next(s);
+            return false;
+        }
+        begin(s);
         return true;
     }
     protected abstract void begin(PartySession s);

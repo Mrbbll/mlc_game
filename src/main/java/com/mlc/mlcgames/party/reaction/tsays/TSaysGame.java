@@ -60,7 +60,18 @@ public final class TSaysGame implements PartyGame {
             if(floor==Material.BLACK_TERRACOTTA){p.teleport(s.arena.spawns().get(0));p.setFallDistance(0);}
         }
         if(task.id==81){sceneEntities.removeIf(e->!e.isValid());long need=s.survivors().stream().filter(p->!judged.contains(p.getUniqueId())).count();if(sceneEntities.stream().filter(e->e instanceof Husk).count()<need)husk(s);}
-        if(elapsed>=deadline||judged.size()>=s.survivors().size()){for(Player p:s.survivors())if(!judged.contains(p.getUniqueId()))judge(s,p,task.negative,true);for(Entity entity:sceneEntities)entity.remove();sceneEntities.clear();phase=3;s.resetRound(()->{s.resetPlayers();next(s);});}
+        if (elapsed >= deadline || s.survivors().stream().allMatch(p -> judged.contains(p.getUniqueId()))) {
+            for (Player player : s.survivors()) {
+                if (!judged.contains(player.getUniqueId())) judge(s, player, task.negative, true);
+            }
+            for (Entity entity : sceneEntities) entity.remove();
+            sceneEntities.clear();
+            phase = 3;
+            s.resetRound(() -> {
+                s.resetPlayers();
+                next(s);
+            });
+        }
     }
     private void rain(PartySession s,Player p,boolean hit){for(int i=0;i<2;i++){Location l=p.getLocation().add(i==0&&hit?0:random.nextDouble()*10-5,hit?12:15,i==0&&hit?0:random.nextDouble()*10-5);if(s.arena.contains(l)){Arrow arrow=s.arena.world().spawn(l,Arrow.class,e->{e.setShooter(p);e.setDamage(0);e.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);});s.track(arrow);sceneEntities.add(arrow);}}}
     @Override public void moved(PartySession s,PlayerMoveEvent e){if(phase!=2||!e.hasChangedPosition())return;Player p=e.getPlayer();boolean jump=e.getTo().getY()>e.getFrom().getY()&&p.getVelocity().getY()>0;if(task.id==2&&jump)judge(s,p,true,false);if(task.id==3&&jump)judge(s,p,false,false);if(task.id==4)judge(s,p,true,false);if(task.id==5)judge(s,p,false,false);if(task.id==23&&p.isSprinting())judge(s,p,true,false);if(task.id==6&&p.isSneaking())judge(s,p,true,false);if(task.id==7&&p.isSneaking())judge(s,p,false,false);}

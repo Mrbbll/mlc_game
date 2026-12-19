@@ -14,7 +14,8 @@ public final class CloudGame extends ChestSurvival {
     @Override public boolean lastPlayerWins(){return false;}
     @Override public void validate(PartyConfig c,PartyConfig.Arena a){
         validateLoot(c,a);mode=c.rules.getString("supply-mode","normal");if(!List.of("normal","tnt","hunger","potion").contains(mode))throw new IllegalArgumentException("supply-mode应为normal/tnt/hunger/potion");
-        for(String key:List.of("side","sidemiddle","middle"))a.group(key);c.integer("first-refill-seconds",1,600);c.integer("refill-seconds",1,600);c.integer("final-seconds",1,600);
+        validateSupplies(c, a, "side", "sidemiddle", "middle");
+        c.integer("first-refill-seconds",1,600);c.integer("refill-seconds",1,600);c.integer("final-seconds",1,600);
     }
     private void refillAll(PartySession s){
         for(String group:List.of("side","sidemiddle","middle")){

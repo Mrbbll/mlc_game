@@ -37,6 +37,8 @@ public interface PartyGame {
     default void interact(PartySession session, PlayerInteractEvent event) {}
     default void consume(PartySession session, org.bukkit.event.player.PlayerItemConsumeEvent event) {}
     default void fish(PartySession session, org.bukkit.event.player.PlayerFishEvent event) { event.setCancelled(true); }
+    default boolean unlockRecipes() { return false; }
+    default boolean allowMelee(Player player, Entity target) { return false; }
     default boolean retainFishingHook() { return false; }
     default void interactEntity(PartySession session, Player player, Entity target) {}
     default void attackEntity(PartySession session, Player player, Entity target) { interactEntity(session, player, target); }

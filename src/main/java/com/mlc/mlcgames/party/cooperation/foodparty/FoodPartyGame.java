@@ -4,7 +4,9 @@ import com.mlc.mlcgames.party.core.*;
 import org.bukkit.*;
 import org.bukkit.entity.*;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.persistence.PersistentDataType;
@@ -21,7 +23,17 @@ public final class FoodPartyGame implements PartyGame {
     private final Map<UUID,Integer> scores=new LinkedHashMap<>();
     private final Map<UUID,Cooking> cooking=new HashMap<>();
     private final Map<String,Integer> harvested=new HashMap<>();
-    private final Map<UUID,Inventory> menus=new HashMap<>();
+    private static final class RecipeMenu implements InventoryHolder {
+        private final UUID viewer;
+        private final Inventory inventory;
+
+        RecipeMenu(PartySession session, Player player) {
+            viewer = player.getUniqueId();
+            inventory = Bukkit.createInventory(this, 9, session.config.message("menu-title"));
+        }
+
+        @Override public Inventory getInventory() { return inventory; }
+    }
     private final Map<UUID,Integer> customers=new HashMap<>();
     @Override public void validate(PartyConfig c,PartyConfig.Arena a){
         a.group("kitchens");if(a.group("customers").size()!=3)throw new IllegalArgumentException("美食派对需3个顾客点位");
@@ -68,12 +80,44 @@ public final class FoodPartyGame implements PartyGame {
             if(p.getInventory().addItem(new ItemStack(material)).isEmpty())harvested.put(key,s.elapsed()+s.config.integer("ingredient-cooldown-seconds",1,30)*20);else p.sendMessage(s.config.message("inventory-full"));return;
         }
     }
-    private void open(PartySession s,Player p){Inventory menu=Bukkit.createInventory(null,9,s.config.message("menu-title"));for(int i=0;i<recipes.size();i++){Recipe recipe=recipes.get(i);ItemStack icon=s.item(recipe.result,"recipes."+recipe.id);var meta=icon.getItemMeta();List<net.kyori.adventure.text.Component> lore=new ArrayList<>();lore.add(s.config.message("recipe-value","points",recipe.tier*5));for(var need:recipe.ingredients.entrySet())lore.add(s.config.message("recipe-ingredient","material",s.config.text("ingredient-names."+need.getKey().name()),"count",need.getValue()));meta.lore(lore);icon.setItemMeta(meta);menu.setItem(i,icon);}menus.put(p.getUniqueId(),menu);p.openInventory(menu);}
-    @Override public boolean allowInventory(PartySession s,InventoryClickEvent e){
-        if(!(e.getWhoClicked() instanceof Player p))return false;Inventory menu=menus.get(p.getUniqueId());if(menu==null||e.getView().getTopInventory()!=menu)return e.getClickedInventory() instanceof PlayerInventory;
-        e.setCancelled(true);if(e.getRawSlot()>=0&&e.getRawSlot()<recipes.size())cook(s,p,recipes.get(e.getRawSlot()));return false;
+    private void open(PartySession session, Player player) {
+        Inventory menu = new RecipeMenu(session, player).getInventory();
+        for (int slot = 0; slot < recipes.size(); slot++) {
+            Recipe recipe = recipes.get(slot);
+            ItemStack icon = session.item(recipe.result, "recipes." + recipe.id);
+            var meta = icon.getItemMeta();
+            List<net.kyori.adventure.text.Component> lore = new ArrayList<>();
+            lore.add(session.config.message("recipe-value", "points", recipe.tier * 5));
+            for (var need : recipe.ingredients.entrySet()) {
+                String material = session.config.text("ingredient-names." + need.getKey().name());
+                lore.add(session.config.message("recipe-ingredient", "material", material, "count", need.getValue()));
+            }
+            meta.lore(lore);
+            icon.setItemMeta(meta);
+            menu.setItem(slot, icon);
+        }
+        player.openInventory(menu);
     }
-    @Override public boolean allowDrag(PartySession s,org.bukkit.event.inventory.InventoryDragEvent e){return menus.get(e.getWhoClicked().getUniqueId())!=e.getView().getTopInventory()&&e.getRawSlots().stream().allMatch(slot->slot>=e.getView().getTopInventory().getSize());}
+
+    @Override public boolean allowInventory(PartySession session, InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return false;
+        if (!(event.getView().getTopInventory().getHolder() instanceof RecipeMenu menu)) {
+            return event.getClickedInventory() instanceof PlayerInventory;
+        }
+        int slot = event.getRawSlot();
+        if (event.getClick() == ClickType.LEFT && menu.viewer.equals(player.getUniqueId())
+                && slot >= 0 && slot < recipes.size()) {
+            session.deferMenu(player, menu, () -> cook(session, player, recipes.get(slot)));
+        }
+        return false;
+    }
+
+    @Override public boolean allowDrag(PartySession session, InventoryDragEvent event) {
+        Inventory top = event.getView().getTopInventory();
+        return !(top.getHolder() instanceof RecipeMenu)
+                && event.getRawSlots().stream().allMatch(slot -> slot >= top.getSize());
+    }
+
     private void cook(PartySession s,Player p,Recipe recipe){
         if(cooking.containsKey(p.getUniqueId())){p.sendMessage(s.config.message("already-cooking"));return;}
         for(var need:recipe.ingredients.entrySet())if(!p.getInventory().containsAtLeast(new ItemStack(need.getKey()),need.getValue())){p.sendMessage(s.config.message("missing-ingredients"));return;}

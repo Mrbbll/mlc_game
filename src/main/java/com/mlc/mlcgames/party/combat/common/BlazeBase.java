@@ -7,7 +7,6 @@ import org.bukkit.block.data.type.Switch;
 import org.bukkit.entity.*;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.potion.*;
 import java.util.*;
@@ -22,9 +21,22 @@ public abstract class BlazeBase extends TeamCombat {
     private NativeLoot loot;
     protected BlazeBase(int mode){this.mode=mode;}
     @Override public void validate(PartyConfig c,PartyConfig.Arena a){
-        validateTeams(c,a);a.region("build");a.region("red-shop");a.region("blue-shop");a.group("targets");
-        if(mode==3)a.group("police-spawn");c.integer("round-seconds",10,3600);c.integer("wins-required",1,20);
-        hunger=c.rules.getBoolean("hunger-equipment");if(hunger){loot=new NativeLoot(c);a.group("chests");}
+        validateTeams(c, a);
+        a.region("red-shop");
+        a.region("blue-shop");
+        List<Location> targets = a.blocksIn("targets", "build");
+        if (mode == 3) {
+            a.group("police-spawn");
+            c.integer("police-target", 0, targets.size() - 1);
+        }
+        c.integer("round-seconds", 10, 3600);
+        c.integer("wins-required", 1, 20);
+        hunger = c.rules.getBoolean("hunger-equipment");
+        if (hunger) {
+            loot = new NativeLoot(c);
+            a.blocksIn("chests", "build");
+        }
+        if (!a.groups().getOrDefault("levers", List.of()).isEmpty()) a.blocksIn("levers", "build");
         for(String role:Objects.requireNonNull(c.rules.getConfigurationSection("roles")).getKeys(false))for(Map<?,?> row:c.rules.getMapList("roles."+role+".items"))NativeEquipment.create(String.valueOf(row.get("input")),1);
         for(String key:List.of("door-a","door-b"))if(a.regions().containsKey(key)&&!a.region("build").contains(a.region(key)))throw new IllegalArgumentException("门必须在build内");
     }
@@ -85,9 +97,12 @@ public abstract class BlazeBase extends TeamCombat {
             if(hunger&&mode==1&&elapsed>=refillAt){refill(s);refillAt=elapsed+6000;}
         }
         doors(s);
-        if(mode>=2){
-            int a=(int)s.survivors().stream().filter(p->team(p)==0).count(),b=(int)s.survivors().stream().filter(p->team(p)==1).count();
-            if(a==0||b==0){endRound(s,a==b?-1:a>b?0:1);return;}
+        if (mode >= 2) {
+            TeamResult result = TeamResult.evaluate(s.survivors(), this::team);
+            if (result != TeamResult.PLAYING) {
+                endRound(s, result.winner());
+                return;
+            }
         }
         if(elapsed>=until){
             if(mode==1){finishTeam(s,scores[0]==scores[1]?-1:scores[0]>scores[1]?0:1,3);return;}
@@ -107,8 +122,7 @@ public abstract class BlazeBase extends TeamCombat {
         }
     }
     private void doors(PartySession s){
-        if(!s.arena.groups().containsKey("levers"))return;
-        List<Location> levers=s.arena.group("levers");
+        List<Location> levers = s.arena.groups().getOrDefault("levers", List.of());
         for(int i=0;i<Math.min(2,levers.size());i++){
             String key=i==0?"door-a":"door-b";if(!s.arena.regions().containsKey(key)||!(levers.get(i).getBlock().getBlockData() instanceof Switch lever))continue;
             Cuboid door=s.arena.region(key);Material mat=lever.isPowered()?Material.WAXED_OXIDIZED_COPPER_BARS:Material.AIR;
@@ -141,16 +155,15 @@ public abstract class BlazeBase extends TeamCombat {
         if(skill.equals("freeze_skill")||once.equals("freeze"))for(Player enemy:s.survivors())if(team(enemy)!=team(p)&&enemy.getLocation().distanceSquared(p.getLocation())<=100){enemy.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS,200,5,true,false));enemy.damage(5,p);}
         if(skill.equals("singing_skill"))for(Player ally:s.survivors())if(team(ally)==team(p)&&ally.getLocation().distanceSquared(p.getLocation())<=36){ally.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH,100,0,true,false));ally.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,160,1,true,false));ally.addPotionEffect(new PotionEffect(PotionEffectType.HASTE,100,1,true,false));}
     }
-    @Override public void interact(PartySession s,PlayerInteractEvent e){
-        if(e.getClickedBlock()==null)return;
-        if(e.getClickedBlock().getBlockData() instanceof Switch)e.setUseInteractedBlock(org.bukkit.event.Event.Result.ALLOW);
-        if(hunger&&e.getClickedBlock().getState() instanceof org.bukkit.block.Container)e.setUseInteractedBlock(org.bukkit.event.Event.Result.ALLOW);
-    }
     public boolean allowPickup(PartySession s,Player p,Item item){return s.owns(item)&&!NativeEquipment.flag(item.getItemStack(),"blaze").equals("job");}
     public boolean allowDrop(PartySession s,Player p,Item item){if(!NativeEquipment.flag(item.getItemStack(),"blaze").isEmpty())return false;s.track(item);return true;}
     public boolean allowSwap(PartySession s,Player p){return true;}
-    public boolean allowInventory(PartySession s,org.bukkit.event.inventory.InventoryClickEvent e){return e.getView().getTopInventory().getType()==org.bukkit.event.inventory.InventoryType.CRAFTING||hunger&&e.getView().getTopInventory().getLocation()!=null&&s.arena.contains(e.getView().getTopInventory().getLocation());}
-    @Override public boolean allowInventory(PartySession s,Player p){return true;}
+    @Override public boolean allowInventory(PartySession session, Player player) {
+        Inventory top = player.getOpenInventory().getTopInventory();
+        if (top.getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) return true;
+        Location location = top.getLocation();
+        return hunger && location != null && session.writable(location.getBlock());
+    }
     @Override public boolean allowBlockInteraction(PartySession s,Player p,Block b){return b.getBlockData() instanceof Switch||hunger&&s.writable(b)&&b.getState() instanceof org.bukkit.block.Container;}
     @Override public void timeout(PartySession s){finishTeam(s,scores[0]==scores[1]?-1:scores[0]>scores[1]?0:1,3);}
 }

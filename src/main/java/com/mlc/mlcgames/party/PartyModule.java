@@ -85,6 +85,7 @@ public final class PartyModule implements Listener, TabExecutor {
     private record Definition(String path, Supplier<PartyGame> factory) {}
     private final JavaPlugin plugin;
     private final Map<String, Definition> definitions = new LinkedHashMap<>();
+    private final Map<String, PartyMenu.Game> catalog = new LinkedHashMap<>();
     private final PlayerRecovery recovery;
     private final BukkitTask ticker;
     private YamlConfiguration language;
@@ -92,6 +93,7 @@ public final class PartyModule implements Listener, TabExecutor {
     private FaweJournal faweRecovery;
     private java.util.concurrent.CompletableFuture<Void> templateSave;
     private CommandSender templateSender;
+    private String templateGame;
     private boolean recoveryBlocked;
 
     public PartyModule(JavaPlugin plugin) {
@@ -167,8 +169,35 @@ public final class PartyModule implements Listener, TabExecutor {
     private void register(String id, String category, Supplier<PartyGame> factory) {
         definitions.put(id, new Definition("party/" + category + "/" + id, factory));
         // Install defaults, but incomplete arena coordinates never prevent plugin startup.
-        try { configuration(id); }
-        catch (RuntimeException e) { plugin.getLogger().warning(id + ": " + e.getMessage()); }
+        refreshGame(id, category);
+    }
+
+    private void refreshGame(String id, String category) {
+        try { catalog.put(id, menuGame(configuration(id), category)); }
+        catch (RuntimeException e) {
+            catalog.put(id, PartyMenu.Game.invalid(id, category));
+            plugin.getLogger().warning(id + ": " + e.getMessage());
+        }
+    }
+
+    private PartySession createSession(PartyConfig config, String map) {
+        return new PartySession(this, config, config.arena(map), definitions.get(config.id).factory.get());
+    }
+
+    private PartyMenu.Game menuGame(PartyConfig config, String category) {
+        Map<String, UUID> valid = new LinkedHashMap<>();
+        if (config.rules.getBoolean("enabled")) {
+            for (String map : config.configuredMaps()) {
+                try {
+                    PartySession checked = createSession(config, map);
+                    checked.checkTemplate();
+                    valid.put(map, checked.arena.world().getUID());
+                } catch (RuntimeException e) {
+                    plugin.getLogger().warning(config.id + "/" + map + " 未开放：" + e.getMessage());
+                }
+            }
+        }
+        return PartyMenu.Game.from(config, category, Collections.unmodifiableMap(valid));
     }
 
     public JavaPlugin plugin() { return plugin; }
@@ -213,10 +242,15 @@ public final class PartyModule implements Listener, TabExecutor {
     private void tick() {
         try {
             if (templateSave != null && templateSave.isDone()) {
-                try { templateSave.join(); templateSender.sendMessage("§a场地结构保存完成。"); }
+                try {
+                    templateSave.join();
+                    refreshGame(templateGame, catalog.get(templateGame).category());
+                    templateSender.sendMessage("§a场地结构保存完成。");
+                }
                 catch (Exception e) { plugin.getLogger().log(java.util.logging.Level.SEVERE, "场地结构保存失败", e); templateSender.sendMessage("§c场地结构保存失败，请查看控制台。"); }
                 templateSave = null;
                 templateSender = null;
+                templateGame = null;
             }
             if (faweRecovery != null) {
                 if (faweRecovery.restore()) { faweRecovery.delete(); faweRecovery = null; }
@@ -236,15 +270,29 @@ public final class PartyModule implements Listener, TabExecutor {
 
     public void close() {
         ticker.cancel();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getOpenInventory().getTopInventory().getHolder() instanceof PartyMenu) player.closeInventory();
+        }
         if (session != null) session.shutdown();
         HandlerList.unregisterAll(this);
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        return execute(sender, args);
+    }
+
+    PartySession currentSession() { return session; }
+
+    boolean execute(CommandSender sender, String... args) {
         try {
             if (!sender.hasPermission("mlcgames.party.play")) { message(sender, "no-permission"); return true; }
-            String action = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
+            String action = args.length == 0 ? "menu" : args[0].toLowerCase(Locale.ROOT);
+            if (args.length == 0 && !(sender instanceof Player)) action = "help";
             switch (action) {
+                case "menu" -> {
+                    if (!(sender instanceof Player player)) throw new IllegalArgumentException(text("players-only"));
+                    PartyMenu.open(this, player, catalog);
+                }
                 case "list" -> {
                     for (String id : definitions.keySet()) message(sender, "game-row", "game", id, "name", configuration(id).text("name"));
                 }
@@ -253,14 +301,16 @@ public final class PartyModule implements Listener, TabExecutor {
                     if (args.length < 2 || args.length > 3) { message(sender, "help"); break; }
                     if (legacyBusy()) throw new IllegalStateException(text("legacy-busy"));
                     if (recoveryBlocked || faweRecovery != null || templateSave != null) throw new IllegalStateException(text("recovering"));
+                    if (session != null && session.member(player)) throw new IllegalStateException(text("already-joined"));
                     if (recovery.pending(player)) throw new IllegalStateException(text("player-recovery"));
                     if (player.isDead() || player.isInsideVehicle() || !player.getItemOnCursor().getType().isAir()) throw new IllegalStateException(text("player-not-ready"));
                     org.bukkit.scoreboard.Team team = Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(player.getName());
                     if (team != null && (team.getName().contains("bankgame") || team.getName().contains("sandgame") || team.getName().contains("zombieday") || team.getName().contains("dungeongame"))) throw new IllegalStateException(text("legacy-member"));
-                    if (session != null && session.member(player)) throw new IllegalStateException(text("already-joined"));
                     if (session == null) {
                         PartyConfig config = configuration(args[1]);
-                        session = new PartySession(this, config, config.arena(args.length == 3 ? args[2] : "arena_1"), definitions.get(args[1]).factory.get());
+                        PartySession candidate = createSession(config, args.length == 3 ? args[2] : "arena_1");
+                        candidate.checkTemplate();
+                        session = candidate;
                     } else if (!session.config.id.equals(args[1]) || args.length == 3) throw new IllegalStateException(text("session-busy"));
                     session.join(player);
                 }
@@ -280,7 +330,11 @@ public final class PartyModule implements Listener, TabExecutor {
                     if (action.equals("reload")) {
                         if (session != null) throw new IllegalStateException(text("session-busy"));
                         language = PartyConfig.load(plugin, "party/language.yml");
-                        for (String id : definitions.keySet()) configuration(id);
+                        Map<String, PartyMenu.Game> updated = new LinkedHashMap<>();
+                        for (var entry : catalog.entrySet()) {
+                            updated.put(entry.getKey(), menuGame(configuration(entry.getKey()), entry.getValue().category()));
+                        }
+                        catalog.putAll(updated);
                         message(sender, "reloaded");
                     } else if (action.equals("save")) {
                         if (session != null || templateSave != null || faweRecovery != null || recoveryBlocked || legacyBusy()) throw new IllegalStateException(text("session-busy"));
@@ -294,6 +348,7 @@ public final class PartyModule implements Listener, TabExecutor {
                         int limit = config.integer("limits.max-snapshot-blocks", 1, 1000000);
                         var root = new File(plugin.getDataFolder(), "party/recovery/templates").toPath();
                         templateSender = sender;
+                        templateGame = config.id;
                         templateSave = java.util.concurrent.CompletableFuture.runAsync(() -> {
                             try { FaweJournal.saveTemplate(root, worldId, world, regions, limit); }
                             catch (Exception e) { throw new java.util.concurrent.CompletionException(e); }
@@ -320,7 +375,7 @@ public final class PartyModule implements Listener, TabExecutor {
     }
 
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        List<String> values = args.length == 1 ? new ArrayList<>(List.of("list", "join", "leave")) : new ArrayList<>();
+        List<String> values = args.length == 1 ? new ArrayList<>(List.of("menu", "list", "join", "leave")) : new ArrayList<>();
         if (args.length == 1 && sender.hasPermission("mlcgames.party.admin")) values.addAll(List.of("start", "stop", "check", "reload", "save"));
         if (args.length == 2 && List.of("join", "check", "save").contains(args[0])) values.addAll(definitions.keySet());
         String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
@@ -340,7 +395,12 @@ public final class PartyModule implements Listener, TabExecutor {
         if (session != null && session.owns(event.getEntity()) && (session.state() == PartySession.State.RUNNING || session.state() == PartySession.State.READY)) session.game.entityDamage(session, event);
         if (!(event.getEntity() instanceof Player victim)) return;
         Player attacker = event instanceof EntityDamageByEntityEvent hit ? attacker(hit.getDamager()) : null;
-        if (!member(victim)) { if (attacker != null && member(attacker)) event.setCancelled(true); return; }
+        if (!member(victim)) {
+            boolean partyDamage = session != null && event instanceof EntityDamageByEntityEvent hit
+                    && session.owns(hit.getDamager());
+            if (partyDamage || attacker != null && member(attacker)) event.setCancelled(true);
+            return;
+        }
         event.setCancelled(true);
         if (!session.active(victim)) return;
         if (session.active(victim) && attacker != null && session.active(attacker) && !victim.equals(attacker) && event instanceof EntityDamageByEntityEvent hit) {
@@ -378,7 +438,8 @@ public final class PartyModule implements Listener, TabExecutor {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void multiPlace(BlockMultiPlaceEvent event) {
-        boolean relevant = member(event.getPlayer()) || protectedBlock(event.getBlock());
+        boolean relevant = member(event.getPlayer())
+                || event.getReplacedBlockStates().stream().anyMatch(state -> protectedBlock(state.getBlock()));
         if (!relevant) return;
         boolean allow = member(event.getPlayer()) && session.active(event.getPlayer())
                 && event.getReplacedBlockStates().stream().allMatch(state -> session.writable(state.getBlock()))
@@ -478,6 +539,7 @@ public final class PartyModule implements Listener, TabExecutor {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void attackEntity(PrePlayerAttackEntityEvent event) {
         if (session == null || !session.owns(event.getAttacked())) return;
+        if (session.active(event.getPlayer()) && session.game.allowMelee(event.getPlayer(), event.getAttacked())) return;
         // Paper initially cancels targets vanilla cannot attack (e.g. invulnerable game entities).
         // Keep another listener's cancellation of a normal attack, while supporting our custom targets.
         if (event.isCancelled() && event.willAttack()) return;
@@ -487,6 +549,14 @@ public final class PartyModule implements Listener, TabExecutor {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void vehicleEnter(VehicleEnterEvent event) {
         if (session != null && session.owns(event.getVehicle()) && (!(event.getEntered() instanceof Player player) || !session.active(player))) event.setCancelled(true);
+    }
+    @EventHandler(ignoreCancelled = true)
+    public void menuClick(InventoryClickEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof PartyMenu menu) menu.click(event);
+    }
+    @EventHandler
+    public void menuDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof PartyMenu) event.setCancelled(true);
     }
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void inventory(InventoryClickEvent event) { if (event.getWhoClicked() instanceof Player p && member(p)) event.setCancelled(!session.active(p) || !session.game.allowInventory(session, event)); }
@@ -594,28 +664,25 @@ public final class PartyModule implements Listener, TabExecutor {
     }
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void explode(EntityExplodeEvent event) {
-        if (session != null && session.owns(event.getEntity()) && session.state() == PartySession.State.RUNNING)
-            session.game.explode(session, event);
-        Iterator<Block> blocks = event.blockList().iterator();
-        while (blocks.hasNext()) {
-            Block block = blocks.next();
-            if (!protectedBlock(block)) continue;
-            boolean allow = session.state() == PartySession.State.RUNNING && session.writable(block)
-                    && session.game.allowNaturalChanges(session);
-            if (!allow) blocks.remove();
-        }
+        if (session == null) return;
+        boolean owned = session.owns(event.getEntity());
+        if (owned && session.state() == PartySession.State.RUNNING) session.game.explode(session, event);
+        filterExplosion(event.blockList(), owned || session.arena.contains(event.getLocation()));
     }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void blockExplode(BlockExplodeEvent event) {
-        Iterator<Block> blocks = event.blockList().iterator();
-        while (blocks.hasNext()) {
-            Block block = blocks.next();
-            if (!protectedBlock(block)) continue;
-            boolean allow = session.state() == PartySession.State.RUNNING && session.writable(block)
-                    && session.game.allowNaturalChanges(session);
-            if (!allow) blocks.remove();
-        }
+        if (session != null) filterExplosion(event.blockList(), protectedBlock(event.getBlock()));
     }
+
+    private void filterExplosion(List<Block> blocks, boolean fromArena) {
+        boolean natural = session.state() == PartySession.State.RUNNING && session.game.allowNaturalChanges(session);
+        blocks.removeIf(block -> {
+            if (!protectedBlock(block)) return fromArena;
+            return !fromArena || !natural || !session.writable(block);
+        });
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void pistonExtend(BlockPistonExtendEvent event) {
         if (protectedBlock(event.getBlock()) || event.getBlocks().stream().anyMatch(b -> protectedBlock(b) || protectedBlock(b.getRelative(event.getDirection())))) event.setCancelled(true);

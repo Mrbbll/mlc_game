@@ -40,9 +40,9 @@ public final class EndlessWolfGame implements PartyGame {
     }
     private void day(PartySession s){
         if(days--<=0){finish(s,false);return;}night=false;deadline=s.elapsed()+s.config.integer("day-seconds",30,180)*20;
-        for(Player p:s.players()){p.setPlayerTime(1000,false);equip(s,p);}s.broadcast("day","days",days+1);
+        for(Player p:s.survivors()){p.setPlayerTime(1000,false);equip(s,p);}s.broadcast("day","days",days+1);
     }
-    private void night(PartySession s){night=true;combat=true;deadline=s.elapsed()+s.config.integer("night-seconds",30,180)*20;for(Player p:s.players()){p.setPlayerTime(18000,false);equip(s,p);}s.broadcast("night");}
+    private void night(PartySession s){night=true;combat=true;deadline=s.elapsed()+s.config.integer("night-seconds",30,180)*20;for(Player p:s.survivors()){p.setPlayerTime(18000,false);equip(s,p);}s.broadcast("night");}
     @Override public void tick(PartySession s,int elapsed){
         List<Player> live=s.survivors();boolean anyVampire=live.stream().anyMatch(this::vampire),anyNormal=live.stream().anyMatch(p->!vampire(p));
         if(!anyVampire||!anyNormal){finish(s,anyVampire);return;}

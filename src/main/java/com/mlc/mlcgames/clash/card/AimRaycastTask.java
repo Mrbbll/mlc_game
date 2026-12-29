@@ -1,0 +1,118 @@
+package com.mlc.mlcgames.clash.card;
+
+import com.mlc.mlcgames.clash.card.CardEnums.CardCategory;
+import com.mlc.mlcgames.clash.card.CardEnums.SpellKind;
+import com.mlc.mlcgames.clash.map.MapTemplate;
+import com.mlc.mlcgames.clash.map.ZoneEvaluator;
+import com.mlc.mlcgames.clash.packet.VirtualPreviewService;
+import com.mlc.mlcgames.clash.packet.VirtualPreviewService.IndicatorKind;
+import com.mlc.mlcgames.clash.player.ClashPlayer;
+import com.mlc.mlcgames.clash.state.TeamSide;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 指挥官高空瞄准射线任务：求交地图地面平面 y = origin.y，
+ * 通过 VirtualPreviewService 发送仅本队可见的纯发包地面贴图预览。
+ */
+public final class AimRaycastTask {
+    private final VirtualPreviewService previewService;
+    private final CardRegistry cardRegistry;
+    private final boolean showTeammateCursor;
+
+    public AimRaycastTask(VirtualPreviewService previewService, CardRegistry cardRegistry, boolean showTeammateCursor) {
+        this.previewService = previewService;
+        this.cardRegistry = cardRegistry;
+        this.showTeammateCursor = showTeammateCursor;
+    }
+
+    public void updatePlayer(ClashPlayer cp, MapTemplate map, ZoneEvaluator zones,
+                             Set<String> destroyedTowerIds, Collection<double[]> buildingFootprints,
+                             List<Player> teamViewers) {
+        Player p = cp.bukkit();
+        if (p == null || !p.isOnline() || cp.cycle() == null) return;
+        String key = "aim_" + cp.uuid();
+        int slot = p.getInventory().getHeldItemSlot();
+        if (slot < 0 || slot > 3) {
+            previewService.remove(key);
+            cp.updateAim(null, null, false);
+            return;
+        }
+        String cardId = cp.cycle().cardAt(slot);
+        CardDefinition card = cardRegistry.get(cardId);
+        if (card == null) {
+            previewService.remove(key);
+            cp.updateAim(null, null, false);
+            return;
+        }
+        Location hit = raycastGround(p, map.origin().y(), map);
+        if (hit == null) {
+            previewService.remove(key);
+            cp.updateAim(null, cardId, false);
+            return;
+        }
+
+        CastValidator.Result res = CastValidator.validate(cp, card, hit, map, zones, destroyedTowerIds, buildingFootprints);
+        cp.updateAim(hit, cardId, res.valid());
+
+        IndicatorKind kind;
+        float width;
+        float length;
+        float yaw = cp.team() == TeamSide.RED ? 0.0f : 180.0f;
+
+        if (!res.valid()) {
+            kind = IndicatorKind.DEPLOY_INVALID;
+            width = (float) (card.previewRadius() * 2.0);
+            length = width;
+        } else if (card.category() == CardCategory.SPELL && card.spell() != null) {
+            if (card.spell().kind() == SpellKind.LINE_ROLL) {
+                kind = IndicatorKind.SPELL_LINE;
+                width = (float) card.spell().width();
+                length = (float) card.spell().length();
+            } else {
+                kind = IndicatorKind.SPELL_AOE;
+                width = (float) (card.spell().radius() * 2.0);
+                length = width;
+            }
+        } else if (card.category() == CardCategory.BUILDING) {
+            kind = IndicatorKind.BUILDING_FOOTPRINT;
+            width = (float) (card.previewRadius() * 2.0);
+            length = width;
+        } else {
+            kind = IndicatorKind.DEPLOY_VALID;
+            width = (float) (card.previewRadius() * 2.0);
+            length = width;
+        }
+
+        // 非法红圈仅本人可见；合法预览按开关决定是否共享给本队（绝不发给敌方）
+        List<Player> viewers = (!res.valid() || !showTeammateCursor)
+                ? Collections.singletonList(p)
+                : teamViewers;
+        previewService.showOrUpdate(key, kind, hit, width, length, yaw, viewers);
+    }
+
+    public static Location raycastGround(Player player, double groundY, MapTemplate map) {
+        Location eye = player.getEyeLocation();
+        Vector dir = eye.getDirection();
+        if (dir.getY() >= -0.05) return null; // 抬头望天不产生地面落点
+        double t = (groundY - eye.getY()) / dir.getY();
+        if (t <= 0 || t > 120.0) return null;
+        World w = eye.getWorld();
+        double hx = eye.getX() + dir.getX() * t;
+        double hz = eye.getZ() + dir.getZ() * t;
+        double minX = map.origin().x() + map.bounds().box().minX() - 4;
+        double maxX = map.origin().x() + map.bounds().box().maxX() + 4;
+        double minZ = map.origin().z() + map.bounds().box().minZ() - 4;
+        double maxZ = map.origin().z() + map.bounds().box().maxZ() + 4;
+        hx = Math.clamp(hx, minX, maxX);
+        hz = Math.clamp(hz, minZ, maxZ);
+        return new Location(w, hx, groundY, hz);
+    }
+}

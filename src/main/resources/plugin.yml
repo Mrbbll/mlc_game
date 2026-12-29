@@ -19,11 +19,12 @@ commands:
     description: 僵尸末日
   sandgame:
     description: 沙子游戏
-  dungeongame:
-    description: 地牢游戏
   mlc:
     description: Blue Archive style combat attribute tools
     permission: mlcgames.combat.admin
+  clash:
+    description: ClashMC 攻塔对战小游戏
+    usage: /clash [join|leave|deck|vote|world|map|admin]
 permissions:
   mlcgames.party.play:
     description: 参加新派对小游戏
@@ -34,6 +35,12 @@ permissions:
   mlcgames.combat.admin:
     description: Manage MLCGame combat attributes
     default: op
+  mlcgames.clash.play:
+    description: 参与 ClashMC 攻塔对战
+    default: true
+  mlcgames.clash.admin:
+    description: 管理 ClashMC 地图、世界与对局
+    default: op
 depend:
   - FastAsyncWorldEdit
 softdepend:
@@ -43,4 +50,3 @@ softdepend:
   - ViaBackwards
   - ViaRewind
   - Geyser-Spigot
-  - CraftEngine

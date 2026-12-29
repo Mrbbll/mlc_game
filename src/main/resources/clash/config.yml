@@ -1,0 +1,39 @@
+# ClashMC 主配置文件
+arena-world:
+  name: clash_arenas
+  auto-create: true
+  platform-y: 63
+
+matchmaking:
+  min-players-to-start: 2
+  max-players: 20
+  countdown-seconds: 30
+  lock-map-at-seconds: 5
+  ending-seconds: 10
+  vote-choices: 3
+
+phases:
+  normal-seconds: 120
+  double-elixir-seconds: 60
+  overtime-seconds: 120
+  tiebreaker-seconds: 3
+
+elixir:
+  max: 10
+  sync-interval-ticks: 2
+
+preview:
+  # 是否向同队成员显示队友当前的瞄准光标（绝不发给敌方）
+  show-teammate-aim-cursor: true
+  # 确认出牌后的部署前摇（tick，20 tick = 1 秒）
+  deploy-delay-ticks: 20
+
+visuals:
+  # 战斗单位头顶血条模式：CUSTOM_NAME（零额外实体，推荐）| TEXT_DISPLAY
+  health-bar-mode: CUSTOM_NAME
+
+performance:
+  # 单位 AI 分帧评估周期（tick），按实体 ID 取模分摊
+  ai-eval-interval-ticks: 4
+  # 空间分桶网格尺寸（格）
+  bucket-size: 8

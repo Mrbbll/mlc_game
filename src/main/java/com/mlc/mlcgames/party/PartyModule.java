@@ -1,7 +1,6 @@
 package com.mlc.mlcgames.party;
 
 import com.mlc.mlcgames.Mlcgames;
-import com.mlc.mlcgames.dungeongame.Dungeongame;
 import com.mlc.mlcgames.sandgame.Sandgame;
 import com.mlc.mlcgames.zombieday.Zombiedaygame;
 import com.mlc.mlcgames.party.core.*;
@@ -236,7 +235,7 @@ public final class PartyModule implements Listener, TabExecutor {
     }
 
     private boolean legacyBusy() {
-        return Mlcgames.bankgame.isStart || Zombiedaygame.isstart || Sandgame.isstart || Dungeongame.isstart;
+        return Mlcgames.bankgame.isStart || Zombiedaygame.isstart || Sandgame.isstart;
     }
 
     private void tick() {
@@ -305,7 +304,7 @@ public final class PartyModule implements Listener, TabExecutor {
                     if (recovery.pending(player)) throw new IllegalStateException(text("player-recovery"));
                     if (player.isDead() || player.isInsideVehicle() || !player.getItemOnCursor().getType().isAir()) throw new IllegalStateException(text("player-not-ready"));
                     org.bukkit.scoreboard.Team team = Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(player.getName());
-                    if (team != null && (team.getName().contains("bankgame") || team.getName().contains("sandgame") || team.getName().contains("zombieday") || team.getName().contains("dungeongame"))) throw new IllegalStateException(text("legacy-member"));
+                    if (team != null && (team.getName().contains("bankgame") || team.getName().contains("sandgame") || team.getName().contains("zombieday"))) throw new IllegalStateException(text("legacy-member"));
                     if (session == null) {
                         PartyConfig config = configuration(args[1]);
                         PartySession candidate = createSession(config, args.length == 3 ? args[2] : "arena_1");

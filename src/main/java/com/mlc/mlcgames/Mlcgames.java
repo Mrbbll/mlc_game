@@ -2,7 +2,7 @@ package com.mlc.mlcgames;
 
 import com.github.retrooper.packetevents.PacketEvents;
 import com.mlc.mlcgames.bank.utils.Bankgame;
-import com.mlc.mlcgames.dungeongame.managers.DungeonGameManager;
+import com.mlc.mlcgames.clash.ClashModule;
 import com.mlc.mlcgames.sandgame.listener.Packetlistener;
 import com.mlc.mlcgames.utils.file.ConfigManager;
 import com.mlc.mlcgames.party.PartyModule;
@@ -40,7 +40,6 @@ public final class Mlcgames extends JavaPlugin {
     public static FileConfiguration fileConfiguration;
     public static FileConfiguration zombiedayConfiguration;
     public static FileConfiguration sandgameConfiguration;
-    public static FileConfiguration dungeonConfiguration;
     public static ConfigManager configManager;
 
     public static MiniMessage miniMessage;
@@ -49,6 +48,7 @@ public final class Mlcgames extends JavaPlugin {
 
     public static Bankgame bankgame = new Bankgame();
     private PartyModule partyModule;
+    private ClashModule clashModule;
     @Override
     public void onLoad(){
         PacketEvents.setAPI(SpigotPacketEventsBuilder.build(this));
@@ -75,7 +75,6 @@ public final class Mlcgames extends JavaPlugin {
 
         zombiedayConfiguration = configManager.loadConfig("zombieday.yml");
         sandgameConfiguration = configManager.loadConfig("sandgame.yml");
-        dungeonConfiguration = configManager.loadConfig("dungeongame.yml");
 
         //管理器初始化
         scoreboardManager = Bukkit.getScoreboardManager();
@@ -91,6 +90,11 @@ public final class Mlcgames extends JavaPlugin {
         } catch (RuntimeException e) {
             getLogger().log(java.util.logging.Level.SEVERE, "派对模块初始化失败；既有模块保留，恢复文件不会删除", e);
         }
+        try {
+            clashModule = new ClashModule(this);
+        } catch (RuntimeException e) {
+            getLogger().log(java.util.logging.Level.SEVERE, "ClashMC 模块初始化失败；既有模块保留", e);
+        }
         getLogger().info("\n\nmlcgame插件加载成功\n\n");
     }
 
@@ -101,7 +105,10 @@ public final class Mlcgames extends JavaPlugin {
             try { partyModule.close(); }
             catch (RuntimeException e) { getLogger().log(java.util.logging.Level.SEVERE, "派对恢复失败，记录已保留", e); }
         }
-        DungeonGameManager.shutdownIfInitialized();
+        if (clashModule != null) {
+            try { clashModule.close(); }
+            catch (RuntimeException e) { getLogger().log(java.util.logging.Level.SEVERE, "ClashMC 卸载回滚失败", e); }
+        }
         PacketEvents.getAPI().terminate();
         getLogger().info("\n\nmlcgame插件卸载成功\n\n");
     }

@@ -1,0 +1,24 @@
+# ClashMC 地面落点与范围预览贴图配置
+# 全部通过 PacketEvents 纯发包虚拟 ItemDisplay + ITEM_MODEL 渲染（不进入世界 Tick）
+rendering:
+  # 承载 ITEM_MODEL 组件的基础原版物品 ID（PacketEvents ItemTypes 名称）
+  base-item: paper
+  # 防闪烁 Z-fighting 抬高偏移
+  translation-y: 0.05
+  # 平滑插值 tick
+  interpolation-duration: 2
+  # 亮度（blockLight << 4 | skyLight << 20；15,15 满亮）
+  block-light: 15
+  sky-light: 15
+  # 若材质包平面朝向竖直而非水平，可改为 -90.0 绕 X 轴放平
+  rotation-x-deg: 0.0
+  # 贴图在模型空间中的基准边长（用于按真实直径/宽度等比缩放）
+  base-model-size: 1.0
+
+models:
+  deploy-valid: "clash:indicator/deploy_valid"
+  deploy-invalid: "clash:indicator/deploy_invalid"
+  spell-aoe: "clash:indicator/spell_aoe"
+  spell-line: "clash:indicator/spell_line"
+  building-footprint: "clash:indicator/building_footprint"
+  teammate-preview: "clash:indicator/teammate_preview"

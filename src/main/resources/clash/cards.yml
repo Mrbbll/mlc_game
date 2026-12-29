@@ -1,0 +1,1088 @@
+# ClashMC 44 张 MC 原生特性卡池（全原版 Material 图标，严格无重复）
+# 基准：1v1 副塔 2500 HP / 主塔 4200 HP；移速单位 格/秒；射程/半径单位 格；攻速单位 秒
+
+cards:
+  # ==================== 6.1 轻型人海与骚扰 (5 张) ====================
+  skeleton_squad:
+    name: "骷髅小队"
+    category: UNIT
+    cost: 1
+    icon: BONE
+    unit:
+      entity: SKELETON
+      count: 3
+      scale: 0.80
+      hp: 90
+      damage: 45
+      attack-interval: 1.1
+      range: 1.5
+      move-speed: 3.0
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      equipment:
+        helmet: TEAM_LEATHER_HELMET
+        main-hand: STONE_SWORD
+      note: "1 费低成本拉扯过牌"
+
+  baby_zombie_rush:
+    name: "小僵尸突击队"
+    category: UNIT
+    cost: 2
+    icon: ZOMBIE_SPAWN_EGG
+    unit:
+      entity: ZOMBIE
+      baby: true
+      count: 3
+      scale: 0.90
+      hp: 150
+      damage: 65
+      attack-interval: 0.9
+      range: 1.4
+      move-speed: 4.2
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      equipment:
+        chest: TEAM_LEATHER_CHESTPLATE
+        main-hand: WOODEN_SWORD
+      note: "极速小僵尸，切后排偷血"
+
+  angry_bees:
+    name: "愤怒蜂群"
+    category: UNIT
+    cost: 2
+    icon: HONEYCOMB
+    unit:
+      entity: BEE
+      count: 5
+      scale: 1.05
+      hp: 110
+      damage: 45
+      attack-interval: 0.9
+      range: 1.3
+      move-speed: 3.8
+      layer: AIR
+      target: ALL
+      splash-radius: 0.0
+      traits:
+        - type: STATUS_ON_HIT
+          status: POISON
+          duration: 2.0
+          total-damage: 30
+      note: "激怒飞行不掉刺，螫刺附中毒"
+
+  drowned_spears:
+    name: "溺尸掷矛队"
+    category: UNIT
+    cost: 3
+    icon: TRIDENT
+    unit:
+      entity: DROWNED
+      count: 3
+      scale: 0.80
+      hp: 240
+      damage: 75
+      attack-interval: 1.4
+      range: 5.0
+      move-speed: 2.8
+      layer: GROUND
+      target: ALL
+      splash-radius: 0.0
+      projectile: TRIDENT
+      equipment:
+        helmet: TEAM_LEATHER_HELMET
+        main-hand: TRIDENT
+      note: "远程三叉戟陆空骚扰"
+
+  skeleton_army:
+    name: "骷髅海"
+    category: UNIT
+    cost: 3
+    icon: SKELETON_SKULL
+    unit:
+      entity: SKELETON
+      count: 10
+      scale: 0.65
+      hp: 75
+      damage: 40
+      attack-interval: 1.0
+      range: 1.3
+      move-speed: 3.2
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      equipment:
+        boots: TEAM_LEATHER_BOOTS
+        main-hand: WOODEN_SWORD
+      note: "10 人人海，瞬杀单体肉盾"
+
+  # ==================== 6.2 近战战士与特色兵种 (7 张) ====================
+  iron_zombie_guard:
+    name: "铁甲僵尸卫士"
+    category: UNIT
+    cost: 3
+    icon: IRON_CHESTPLATE
+    unit:
+      entity: ZOMBIE
+      count: 1
+      scale: 1.05
+      hp: 1150
+      damage: 135
+      attack-interval: 1.1
+      range: 1.6
+      move-speed: 2.6
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      equipment:
+        helmet: IRON_HELMET
+        chest: TEAM_LEATHER_CHESTPLATE
+        main-hand: IRON_SWORD
+      note: "扎实均衡的低费前排"
+
+  cave_spider_pack:
+    name: "洞穴毒蛛群"
+    category: UNIT
+    cost: 3
+    icon: SPIDER_EYE
+    unit:
+      entity: CAVE_SPIDER
+      count: 3
+      scale: 0.95
+      hp: 280
+      damage: 70
+      attack-interval: 1.0
+      range: 1.5
+      move-speed: 4.0
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      traits:
+        - type: STATUS_ON_HIT
+          status: POISON
+          duration: 3.0
+          total-damage: 60
+      note: "极快移速，咬击附中毒"
+
+  wither_swordsman:
+    name: "凋灵骷髅剑士"
+    category: UNIT
+    cost: 4
+    icon: WITHER_SKELETON_SKULL
+    unit:
+      entity: WITHER_SKELETON
+      count: 1
+      scale: 1.05
+      hp: 1250
+      damage: 165
+      attack-interval: 1.2
+      range: 1.8
+      move-speed: 3.1
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      equipment:
+        legs: TEAM_LEATHER_LEGGINGS
+        main-hand: STONE_SWORD
+      traits:
+        - type: STATUS_ON_HIT
+          status: WITHER
+          duration: 3.0
+          total-damage: 90
+      note: "手长步快，命中附凋零"
+
+  axe_vindicator:
+    name: "狂斧卫道士"
+    category: UNIT
+    cost: 4
+    icon: DIAMOND_AXE
+    unit:
+      entity: VINDICATOR
+      count: 1
+      scale: 0.95
+      hp: 950
+      damage: 380
+      attack-interval: 1.5
+      range: 1.6
+      move-speed: 3.4
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      equipment:
+        helmet: DIAMOND_HELMET
+        chest: TEAM_LEATHER_CHESTPLATE
+        main-hand: DIAMOND_AXE
+        glint-main-hand: true
+      note: "超高单体劈砍斩杀重坦"
+
+  piglin_brute_warrior:
+    name: "猪灵蛮兵"
+    category: UNIT
+    cost: 4
+    icon: GOLDEN_AXE
+    unit:
+      entity: PIGLIN_BRUTE
+      count: 1
+      scale: 1.10
+      hp: 1350
+      damage: 210
+      attack-interval: 1.3
+      range: 1.7
+      move-speed: 2.8
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 1.8
+      equipment:
+        helmet: NETHERITE_HELMET
+        legs: TEAM_LEATHER_LEGGINGS
+        main-hand: GOLDEN_AXE
+        glint-main-hand: true
+      traits:
+        - type: SHIELD
+          hp: 300
+        - type: CLEAVE
+          radius: 1.8
+      note: "重甲护盾 + 挥斧顺劈清杂"
+
+  ender_raider:
+    name: "末影突袭者"
+    category: UNIT
+    cost: 5
+    icon: ENDER_PEARL
+    unit:
+      entity: ENDERMAN
+      count: 1
+      scale: 1.00
+      hp: 1100
+      damage: 240
+      attack-interval: 1.1
+      range: 1.8
+      move-speed: 3.4
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      traits:
+        - type: BLINK_STRIKE
+          trigger-range: 6.0
+          cooldown: 6.0
+      note: "受远程伤或近距触发瞬移背刺"
+
+  warden_colossus:
+    name: "循声守卫"
+    category: UNIT
+    cost: 7
+    icon: SCULK_SHRIEKER
+    unit:
+      entity: WARDEN
+      count: 1
+      scale: 0.75
+      hp: 3200
+      damage: 320
+      attack-interval: 1.5
+      range: 2.2
+      move-speed: 2.0
+      layer: GROUND
+      target: ALL
+      splash-radius: 1.8
+      traits:
+        - type: SONIC_BOOM
+          cooldown: 5.0
+          length: 7.0
+          width: 1.6
+          damage: 260
+          tower-ratio: 0.5
+          knockback: 1.2
+      note: "每 5s 穿透循声震波，禁黑暗光环"
+
+  # ==================== 6.3 远程输出与施法者 (7 张) ====================
+  skeleton_archers:
+    name: "骷髅弓箭手"
+    category: UNIT
+    cost: 3
+    icon: BOW
+    unit:
+      entity: SKELETON
+      count: 2
+      scale: 0.90
+      hp: 310
+      damage: 85
+      attack-interval: 1.1
+      range: 5.5
+      move-speed: 2.7
+      layer: GROUND
+      target: ALL
+      splash-radius: 0.0
+      projectile: ARROW
+      equipment:
+        helmet: TEAM_LEATHER_HELMET
+        chest: TEAM_LEATHER_CHESTPLATE
+        main-hand: BOW
+      note: "经典双人远程输出"
+
+  bogged_marksman:
+    name: "毒箭沼骸"
+    category: UNIT
+    cost: 3
+    icon: BOGGED_SPAWN_EGG
+    unit:
+      entity: BOGGED
+      count: 1
+      scale: 0.88
+      hp: 380
+      damage: 80
+      attack-interval: 1.2
+      range: 6.5
+      move-speed: 2.9
+      layer: GROUND
+      target: ALL
+      splash-radius: 0.0
+      projectile: ARROW
+      equipment:
+        boots: TEAM_LEATHER_BOOTS
+        main-hand: BOW
+      traits:
+        - type: STATUS_ON_HIT
+          status: POISON
+          duration: 3.0
+          total-damage: 75
+      note: "超远射程毒箭压制"
+
+  stray_frost_archer:
+    name: "寒冰流浪者"
+    category: UNIT
+    cost: 3
+    icon: PACKED_ICE
+    unit:
+      entity: STRAY
+      count: 1
+      scale: 1.00
+      hp: 560
+      damage: 75
+      attack-interval: 1.5
+      range: 5.5
+      move-speed: 2.6
+      layer: GROUND
+      target: ALL
+      splash-radius: 1.6
+      projectile: ARROW
+      equipment:
+        chest: TEAM_LEATHER_CHESTPLATE
+        off-hand: PACKED_ICE
+        main-hand: BOW
+      traits:
+        - type: STATUS_ON_HIT
+          status: SLOW
+          duration: 2.5
+          ratio: 0.35
+      note: "冰箭溅射减速"
+
+  pillager_crossbow:
+    name: "掠夺者弩手"
+    category: UNIT
+    cost: 4
+    icon: CROSSBOW
+    unit:
+      entity: PILLAGER
+      count: 1
+      scale: 1.00
+      hp: 580
+      damage: 175
+      attack-interval: 1.2
+      range: 6.5
+      move-speed: 2.7
+      layer: GROUND
+      target: ALL
+      splash-radius: 0.0
+      projectile: ARROW
+      equipment:
+        helmet: IRON_HELMET
+        chest: TEAM_LEATHER_CHESTPLATE
+        main-hand: CROSSBOW
+      note: "高单体精准远程核心"
+
+  breeze_skirmisher:
+    name: "旋风人"
+    category: UNIT
+    cost: 4
+    icon: BREEZE_ROD
+    unit:
+      entity: BREEZE
+      count: 1
+      scale: 1.00
+      hp: 680
+      damage: 95
+      attack-interval: 1.3
+      range: 5.5
+      move-speed: 3.6
+      layer: GROUND
+      target: ALL
+      splash-radius: 2.2
+      projectile: WIND_CHARGE
+      traits:
+        - type: STATUS_ON_HIT
+          status: KNOCKBACK
+          strength: 1.15
+      note: "高速跳跃，风弹范围击退"
+
+  poison_witch:
+    name: "剧毒女巫"
+    category: UNIT
+    cost: 5
+    icon: WITCH_SPAWN_EGG
+    unit:
+      entity: WITCH
+      count: 1
+      scale: 1.05
+      hp: 880
+      damage: 110
+      attack-interval: 1.6
+      range: 5.5
+      move-speed: 2.5
+      layer: GROUND
+      target: ALL
+      splash-radius: 2.2
+      projectile: SPLASH_POTION
+      traits:
+        - type: STATUS_ON_HIT
+          status: POISON
+          duration: 2.0
+          total-damage: 40
+        - type: SELF_HEAL
+          hp-ratio: 0.5
+          amount: 300
+          cooldown: 12.0
+      note: "溅射毒药，半血喝药自愈"
+
+  fang_evoker:
+    name: "尖牙唤魔者"
+    category: UNIT
+    cost: 5
+    icon: TOTEM_OF_UNDYING
+    unit:
+      entity: EVOKER
+      count: 1
+      scale: 1.05
+      hp: 650
+      damage: 155
+      attack-interval: 1.9
+      range: 6.0
+      move-speed: 2.5
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      traits:
+        - type: LINE_FANGS
+          length: 6.0
+          width: 1.5
+        - type: SPAWNER
+          unit-id: _summoned_vex
+          count: 2
+          interval: 8.0
+          lifetime: 10.0
+      note: "直线穿透尖牙，每 8s 召唤 2 恼鬼"
+
+  # ==================== 6.4 空中部队 (3 张) ====================
+  blaze_gunner:
+    name: "烈焰人"
+    category: UNIT
+    cost: 4
+    icon: BLAZE_SPAWN_EGG
+    unit:
+      entity: BLAZE
+      count: 1
+      scale: 1.05
+      hp: 850
+      damage: 60
+      attack-interval: 2.2
+      range: 5.5
+      move-speed: 2.8
+      layer: AIR
+      target: ALL
+      splash-radius: 1.4
+      projectile: SMALL_FIREBALL
+      traits:
+        - type: BURST_FIRE
+          shots: 3
+          gap-ticks: 4
+      note: "三连小火球溅射，中距空战核心"
+
+  phantom_flock:
+    name: "幻翼群"
+    category: UNIT
+    cost: 5
+    icon: PHANTOM_MEMBRANE
+    unit:
+      entity: PHANTOM
+      count: 4
+      scale: 0.80
+      hp: 240
+      damage: 105
+      attack-interval: 1.0
+      range: 1.8
+      move-speed: 3.8
+      layer: AIR
+      target: ALL
+      splash-radius: 0.0
+      note: "高速空中俯冲爆发集群"
+
+  ghast_gunship:
+    name: "恶魂炮艇"
+    category: UNIT
+    cost: 6
+    icon: GHAST_TEAR
+    unit:
+      entity: GHAST
+      count: 1
+      scale: 0.68
+      hp: 1550
+      damage: 260
+      attack-interval: 2.8
+      range: 7.5
+      move-speed: 1.7
+      layer: AIR
+      target: ALL
+      splash-radius: 2.8
+      projectile: FIREBALL
+      traits:
+        - type: STATUS_ON_HIT
+          status: KNOCKBACK
+          strength: 0.9
+      note: "超远高爆火球，不破坏地形"
+
+  # ==================== 6.5 攻城拆塔与重型前排 (5 张，全员 BUILDINGS_ONLY) ====================
+  creeper_bombers:
+    name: "自爆苦力怕"
+    category: UNIT
+    cost: 3
+    icon: CREEPER_HEAD
+    unit:
+      entity: CREEPER
+      count: 2
+      scale: 0.88
+      hp: 260
+      damage: 420
+      attack-interval: 1.0
+      range: 2.0
+      move-speed: 3.5
+      layer: GROUND
+      target: BUILDINGS_ONLY
+      splash-radius: 2.8
+      traits:
+        - type: SUICIDE_AOE
+          fuse: 0.6
+          radius: 2.8
+          damage: 420
+      note: "贴近建筑 0.6s 自爆，不破地形"
+
+  hoglin_rider:
+    name: "疣猪突击骑手"
+    category: UNIT
+    cost: 4
+    icon: HOGLIN_SPAWN_EGG
+    unit:
+      entity: HOGLIN
+      passenger: PIGLIN
+      count: 1
+      scale: 0.85
+      hp: 1300
+      damage: 210
+      attack-interval: 1.4
+      range: 1.8
+      move-speed: 3.8
+      layer: GROUND_JUMP_RIVER
+      target: BUILDINGS_ONLY
+      splash-radius: 0.0
+      passenger-equipment:
+        helmet: TEAM_LEATHER_HELMET
+        chest: TEAM_LEATHER_CHESTPLATE
+        main-hand: GOLDEN_AXE
+      traits:
+        - type: STATUS_ON_HIT
+          status: KNOCKBACK
+          strength: 0.75
+      note: "可跳河直奔防御塔，顶撞附击退"
+
+  giant_magma_cube:
+    name: "巨型岩浆怪"
+    category: UNIT
+    cost: 5
+    icon: MAGMA_CREAM
+    unit:
+      entity: MAGMA_CUBE
+      size: 4
+      count: 1
+      scale: 1.15
+      hp: 1850
+      damage: 150
+      attack-interval: 1.6
+      range: 1.7
+      move-speed: 2.1
+      layer: GROUND
+      target: BUILDINGS_ONLY
+      splash-radius: 1.8
+      traits:
+        - type: RECURSIVE_SPLIT
+          child-id: _magma_medium
+          count: 2
+      note: "死亡逐级分裂为 2 中型→4 小型"
+
+  siege_iron_golem:
+    name: "攻城铁傀儡"
+    category: UNIT
+    cost: 5
+    icon: IRON_BLOCK
+    unit:
+      entity: IRON_GOLEM
+      count: 1
+      scale: 1.15
+      hp: 3100
+      damage: 240
+      attack-interval: 1.6
+      range: 2.0
+      move-speed: 1.9
+      layer: GROUND
+      target: BUILDINGS_ONLY
+      splash-radius: 0.0
+      traits:
+        - type: STATUS_ON_HIT
+          status: KNOCKUP
+          strength: 0.75
+      note: "最高血量纯推进肉盾，挥臂击飞"
+
+  ravager_artillery:
+    name: "重炮劫掠骑兵"
+    category: UNIT
+    cost: 6
+    icon: RAVAGER_SPAWN_EGG
+    unit:
+      entity: RAVAGER
+      passenger: PILLAGER
+      count: 1
+      scale: 0.95
+      hp: 2500
+      damage: 220
+      attack-interval: 1.5
+      range: 6.0
+      move-speed: 2.0
+      layer: GROUND
+      target: BUILDINGS_ONLY
+      splash-radius: 0.0
+      projectile: ARROW
+      passenger-equipment:
+        helmet: IRON_HELMET
+        chest: TEAM_LEATHER_CHESTPLATE
+        main-hand: CROSSBOW
+      traits:
+        - type: MELEE_ROAR
+          range: 2.5
+          cooldown: 4.5
+          damage: 80
+          knockback: 1.35
+      note: "重弩远程轰塔，近敌触发劫掠兽咆哮"
+
+  # ==================== 6.6 本地化部署建筑 (5 张) ====================
+  guardian_cannon:
+    name: "守卫者加农塔"
+    category: BUILDING
+    cost: 3
+    icon: GUARDIAN_SPAWN_EGG
+    building:
+      core-entity: GUARDIAN
+      core-scale: 0.75
+      hp: 820
+      lifetime: 30.0
+      damage: 135
+      attack-interval: 0.9
+      range: 5.5
+      target: GROUND_ONLY
+      radius: 1.2
+      base-blocks:
+        - { dx: 0, dy: 0, dz: 0, material: PRISMARINE_BRICKS, sx: 1.5, sy: 0.8, sz: 1.5 }
+        - { dx: 0, dy: 0.8, dz: 0, material: TEAM_CONCRETE, sx: 1.1, sy: 0.4, sz: 1.1 }
+      core-offset-y: 1.25
+      projectile: ARROW
+      note: "海晶石加农炮，低费拉扯拆塔单位"
+
+  soul_spawner:
+    name: "灵魂刷怪笼"
+    category: BUILDING
+    cost: 3
+    icon: SPAWNER
+    building:
+      core-entity: NONE
+      hp: 520
+      lifetime: 35.0
+      damage: 0
+      attack-interval: 0.0
+      range: 0.0
+      target: GROUND_ONLY
+      radius: 1.2
+      base-blocks:
+        - { dx: 0, dy: 0, dz: 0, material: TEAM_CONCRETE, sx: 1.4, sy: 0.35, sz: 1.4 }
+        - { dx: 0, dy: 0.35, dz: 0, material: SPAWNER, sx: 1.0, sy: 1.0, sz: 1.0 }
+        - { dx: 0, dy: 1.35, dz: 0, material: SOUL_LANTERN, sx: 0.6, sy: 0.6, sz: 0.6 }
+      core-offset-y: 1.4
+      traits:
+        - type: SPAWNER
+          unit-id: _spawner_skeleton
+          count: 1
+          interval: 3.5
+          lifetime: 0.0
+        - type: DEATH_EFFECT
+          unit-id: _spawner_skeleton
+          count: 4
+      note: "每 3.5s 产 1 骷髅，被毁爆出 4 只"
+
+  shulker_bomb_tower:
+    name: "潜影炸弹塔"
+    category: BUILDING
+    cost: 4
+    icon: SHULKER_SHELL
+    building:
+      core-entity: SHULKER
+      core-scale: 1.0
+      hp: 1150
+      lifetime: 35.0
+      damage: 155
+      attack-interval: 1.5
+      range: 6.0
+      target: GROUND_ONLY
+      radius: 1.2
+      splash-radius: 2.4
+      base-blocks:
+        - { dx: 0, dy: 0, dz: 0, material: STONE_BRICKS, sx: 1.5, sy: 0.7, sz: 1.5 }
+        - { dx: 0, dy: 0.7, dz: 0, material: TEAM_CONCRETE, sx: 1.2, sy: 0.4, sz: 1.2 }
+      core-offset-y: 1.1
+      projectile: SHULKER_BULLET
+      traits:
+        - type: DEATH_EFFECT
+          delay: 1.5
+          radius: 2.6
+          damage: 220
+      note: "范围高爆潜影弹，被毁留延迟炸弹"
+
+  elder_lava_tower:
+    name: "远古熔岩塔"
+    category: BUILDING
+    cost: 5
+    icon: ELDER_GUARDIAN_SPAWN_EGG
+    building:
+      core-entity: ELDER_GUARDIAN
+      core-scale: 0.60
+      hp: 1450
+      lifetime: 35.0
+      damage: 35
+      attack-interval: 0.4
+      range: 6.0
+      target: ALL
+      radius: 1.3
+      base-blocks:
+        - { dx: 0, dy: 0, dz: 0, material: OBSIDIAN, sx: 1.5, sy: 0.8, sz: 1.5 }
+        - { dx: 0, dy: 0.8, dz: 0, material: MAGMA_BLOCK, sx: 1.1, sy: 1.1, sz: 1.1 }
+        - { dx: 0, dy: 1.9, dz: 0, material: TEAM_CONCRETE, sx: 1.2, sy: 0.3, sz: 1.2 }
+      core-offset-y: 2.25
+      traits:
+        - type: RAMP_UP_BEAM
+          tier1: 35
+          tier2: 110
+          tier3: 340
+          step-seconds: 2.0
+      note: "递增熔岩激光（禁挖掘疲劳），眩晕重置"
+
+  elixir_brewing_tower:
+    name: "圣水炼药塔"
+    category: BUILDING
+    cost: 6
+    icon: BREWING_STAND
+    building:
+      core-entity: NONE
+      hp: 900
+      lifetime: 65.0
+      damage: 0
+      attack-interval: 0.0
+      range: 0.0
+      target: GROUND_ONLY
+      radius: 1.2
+      base-blocks:
+        - { dx: 0, dy: 0, dz: 0, material: TEAM_CONCRETE, sx: 1.5, sy: 0.4, sz: 1.5 }
+        - { dx: 0, dy: 0.4, dz: 0, material: AMETHYST_BLOCK, sx: 1.0, sy: 0.8, sz: 1.0 }
+        - { dx: 0, dy: 1.2, dz: 0, material: BREWING_STAND, sx: 0.9, sy: 0.9, sz: 0.9 }
+      core-offset-y: 1.4
+      traits:
+        - type: ELIXIR_GENERATOR
+          interval: 8.5
+          amount: 1
+          max-ticks: 7
+          death-bonus: 1
+          owner-only: true
+      note: "每 8.5s 仅为主人回 +1 费，被毁返 +1 费"
+
+  # ==================== 6.7 法术牌 (12 张) ====================
+  zap_lightning:
+    name: "引雷小电"
+    category: SPELL
+    cost: 2
+    icon: LIGHTNING_ROD
+    spell:
+      kind: INSTANT_CIRCLE
+      radius: 2.5
+      damage: 140
+      tower-damage: 45
+      stun-seconds: 0.5
+      particle: ELECTRIC_SPARK
+      sound: ENTITY_LIGHTNING_BOLT_THUNDER
+      note: "0.5s 眩晕，打断远古熔岩塔激光"
+
+  giant_snowball:
+    name: "巨型雪球"
+    category: SPELL
+    cost: 2
+    icon: SNOWBALL
+    spell:
+      kind: PROJECTILE_CIRCLE
+      flight-seconds: 0.7
+      radius: 2.5
+      damage: 135
+      tower-damage: 45
+      knockback: 1.25
+      slow-seconds: 2.5
+      slow-ratio: 0.35
+      particle: SNOWFLAKE
+      sound: ENTITY_SNOWBALL_THROW
+      note: "强力击退 + 35% 减速"
+
+  rolling_log:
+    name: "滚动原木"
+    category: SPELL
+    cost: 2
+    icon: OAK_LOG
+    spell:
+      kind: LINE_ROLL
+      width: 3.8
+      length: 10.0
+      speed: 9.0
+      damage: 220
+      tower-damage: 65
+      ground-only: true
+      knockback: 1.35
+      particle: BLOCK
+      sound: BLOCK_WOOD_BREAK
+      note: "仅对地，沿途强制击退地面单位"
+
+  rage_breath:
+    name: "狂暴龙息"
+    category: SPELL
+    cost: 2
+    icon: DRAGON_BREATH
+    spell:
+      kind: ZONE_DOT
+      duration: 4.5
+      radius: 3.0
+      damage: 130
+      tower-damage: 40
+      ticks: 1
+      ally-rage-boost: 0.35
+      particle: DRAGON_BREATH
+      sound: ENTITY_ENDER_DRAGON_SHOOT
+      note: "友军与友塔移速/攻速 +35%"
+
+  arrow_volley:
+    name: "万箭齐发"
+    category: SPELL
+    cost: 3
+    icon: ARROW
+    spell:
+      kind: PROJECTILE_CIRCLE
+      flight-seconds: 0.7
+      radius: 5.0
+      waves: 3
+      wave-gap-ticks: 4
+      damage: 270
+      tower-damage: 85
+      particle: CRIT
+      sound: ENTITY_ARROW_SHOOT
+      note: "3 波大范围齐射清杂"
+
+  wind_vortex:
+    name: "风弹旋涡"
+    category: SPELL
+    cost: 3
+    icon: WIND_CHARGE
+    spell:
+      kind: ZONE_DOT
+      duration: 1.5
+      radius: 5.5
+      damage: 135
+      tower-damage: 40
+      ticks: 3
+      pull-strength: 0.85
+      particle: GUST_EMITTER_SMALL
+      sound: ENTITY_WIND_CHARGE_WIND_BURST
+      note: "持续向圆心强力牵引敌军"
+
+  dripstone_quake:
+    name: "岩锥地震"
+    category: SPELL
+    cost: 3
+    icon: POINTED_DRIPSTONE
+    spell:
+      kind: ZONE_DOT
+      duration: 3.0
+      radius: 3.5
+      damage: 210
+      tower-damage: 140
+      building-multiplier: 3.0
+      ticks: 3
+      ground-only: true
+      slow-seconds: 1.2
+      slow-ratio: 0.35
+      particle: CAMPFIRE_COSY_SMOKE
+      sound: BLOCK_POINTED_DRIPSTONE_LAND
+      note: "仅对地减速，对部署建筑 300% 伤害"
+
+  ghast_fireball_spell:
+    name: "恶魂烈焰球"
+    category: SPELL
+    cost: 4
+    icon: FIRE_CHARGE
+    spell:
+      kind: PROJECTILE_CIRCLE
+      flight-seconds: 0.8
+      radius: 3.0
+      damage: 540
+      tower-damage: 175
+      knockback: 1.0
+      particle: FLAME
+      sound: ENTITY_GENERIC_EXPLODE
+      note: "中高爆发 + 击退斩杀后排"
+
+  lingering_poison:
+    name: "滞留剧毒"
+    category: SPELL
+    cost: 4
+    icon: FERMENTED_SPIDER_EYE
+    spell:
+      kind: ZONE_DOT
+      duration: 8.0
+      radius: 3.5
+      damage: 640
+      tower-damage: 190
+      ticks: 8
+      slow-seconds: 1.2
+      slow-ratio: 0.15
+      particle: WITCH
+      sound: ENTITY_SPLASH_POTION_BREAK
+      note: "8 秒持续剧毒与 15% 减速"
+
+  powder_snow_freeze:
+    name: "细雪冻结"
+    category: SPELL
+    cost: 4
+    icon: BLUE_ICE
+    spell:
+      kind: INSTANT_CIRCLE
+      radius: 3.5
+      damage: 95
+      tower-damage: 30
+      freeze-seconds: 4.0
+      particle: SNOWFLAKE
+      sound: BLOCK_POWDER_SNOW_BREAK
+      note: "彻底冻结敌军与敌塔 4.0s"
+
+  thunder_smite:
+    name: "天罚雷暴"
+    category: SPELL
+    cost: 6
+    icon: NETHER_STAR
+    spell:
+      kind: HIGHEST_HP_STRIKE
+      radius: 3.5
+      targets: 3
+      damage: 840
+      tower-damage: 280
+      stun-seconds: 0.5
+      particle: ELECTRIC_SPARK
+      sound: ENTITY_LIGHTNING_BOLT_IMPACT
+      note: "锁定最高血量最多 3 目标并眩晕"
+
+  firework_rocket_spell:
+    name: "烟花火箭"
+    category: SPELL
+    cost: 6
+    icon: FIREWORK_ROCKET
+    spell:
+      kind: PROJECTILE_CIRCLE
+      flight-seconds: 1.4
+      radius: 2.0
+      damage: 1150
+      tower-damage: 350
+      knockback: 1.4
+      particle: FIREWORK
+      sound: ENTITY_FIREWORK_ROCKET_LARGE_BLAST
+      note: "全场最高单发爆发 + 强击退"
+
+# 内部衍生单位（不进入 44 张卡池菜单，仅供召唤/分裂原语引用）
+internal-units:
+  _summoned_vex:
+    name: "恼鬼"
+    entity: VEX
+    scale: 0.90
+    hp: 120
+    damage: 65
+    attack-interval: 1.0
+    range: 1.5
+    move-speed: 3.8
+    layer: AIR
+    target: ALL
+    splash-radius: 0.0
+    equipment:
+      main-hand: IRON_SWORD
+
+  _spawner_skeleton:
+    name: "小骷髅"
+    entity: SKELETON
+    scale: 0.70
+    hp: 75
+    damage: 40
+    attack-interval: 1.0
+    range: 1.3
+    move-speed: 3.2
+    layer: GROUND
+    target: GROUND_ONLY
+    splash-radius: 0.0
+    equipment:
+      boots: TEAM_LEATHER_BOOTS
+      main-hand: WOODEN_SWORD
+
+  _magma_medium:
+    name: "中型岩浆怪"
+    entity: MAGMA_CUBE
+    size: 2
+    scale: 1.00
+    hp: 550
+    damage: 85
+    attack-interval: 1.5
+    range: 1.6
+    move-speed: 2.4
+    layer: GROUND
+    target: BUILDINGS_ONLY
+    splash-radius: 1.4
+    traits:
+      - type: RECURSIVE_SPLIT
+        child-id: _magma_small
+        count: 2
+
+  _magma_small:
+    name: "小型岩浆怪"
+    entity: MAGMA_CUBE
+    size: 1
+    scale: 0.95
+    hp: 200
+    damage: 45
+    attack-interval: 1.3
+    range: 1.4
+    move-speed: 2.8
+    layer: GROUND
+    target: BUILDINGS_ONLY
+    splash-radius: 0.9

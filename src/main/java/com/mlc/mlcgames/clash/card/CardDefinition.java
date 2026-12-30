@@ -139,7 +139,13 @@ public record CardDefinition(
             double pullStrength,
             double allyRageBoost,
             Particle particle,
-            Sound sound
+            Sound sound,
+            Material visualItem,
+            double visualScale,
+            Material rollBlock,
+            boolean lightning,
+            String summonUnitId,
+            int summonCount
     ) {}
 
     public double previewRadius() {

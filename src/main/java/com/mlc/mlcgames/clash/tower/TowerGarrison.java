@@ -26,15 +26,32 @@ public final class TowerGarrison {
 
     public void spawn(World world, Location shootOrigin, TeamSide team, TowerRole role, float defaultYaw) {
         remove();
-        this.anchor = shootOrigin.clone();
-        this.anchor.setYaw(defaultYaw);
-        this.anchor.setPitch(role == TowerRole.KING ? 38.0f : 10.0f);
+        double surfaceY = findSurfaceY(world, shootOrigin);
+        this.anchor = new Location(world, shootOrigin.getX(), surfaceY, shootOrigin.getZ(), defaultYaw,
+                role == TowerRole.KING ? 38.0f : 10.0f);
 
         if (role == TowerRole.KING) {
             entity = world.spawn(anchor, Pillager.class, p -> configureCommon(p, team, role));
         } else {
             entity = world.spawn(anchor, Skeleton.class, s -> configureCommon(s, team, role));
         }
+    }
+
+    /** 从选区顶面向下探测真实方块碰撞顶面，避免旧 YAML 多加 +0.2 或塔顶镂空导致驻守射手浮空。 */
+    private static double findSurfaceY(World world, Location shootOrigin) {
+        int bx = shootOrigin.getBlockX();
+        int bz = shootOrigin.getBlockZ();
+        int startY = (int) Math.floor(shootOrigin.getY() + 0.05);
+        for (int dy = 0; dy <= 4; dy++) {
+            var block = world.getBlockAt(bx, startY - dy, bz);
+            if (block.getType().isAir() || block.isPassable()) continue;
+            var box = block.getBoundingBox();
+            if (box.getHeight() > 0.05) {
+                return box.getMaxY();
+            }
+            return block.getY() + 1.0;
+        }
+        return shootOrigin.getY();
     }
 
     private void configureCommon(LivingEntity living, TeamSide team, TowerRole role) {

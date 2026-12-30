@@ -67,6 +67,7 @@ public final class AimRaycastTask {
         float length;
         float yaw = cp.team() == TeamSide.RED ? 0.0f : 180.0f;
 
+        Location displayCenter = hit;
         if (!res.valid()) {
             kind = IndicatorKind.DEPLOY_INVALID;
             width = (float) (card.previewRadius() * 2.0);
@@ -76,6 +77,8 @@ public final class AimRaycastTask {
                 kind = IndicatorKind.SPELL_LINE;
                 width = (float) card.spell().width();
                 length = (float) card.spell().length();
+                double zSign = cp.team() == TeamSide.RED ? 1.0 : -1.0;
+                displayCenter = hit.clone().add(0, 0, zSign * length * 0.5);
             } else {
                 kind = IndicatorKind.SPELL_AOE;
                 width = (float) (card.spell().radius() * 2.0);
@@ -95,24 +98,42 @@ public final class AimRaycastTask {
         List<Player> viewers = (!res.valid() || !showTeammateCursor)
                 ? Collections.singletonList(p)
                 : teamViewers;
-        previewService.showOrUpdate(key, kind, hit, width, length, yaw, viewers);
+        previewService.showOrUpdate(key, kind, displayCenter, width, length, yaw, viewers);
     }
 
     public static Location raycastGround(Player player, double groundY, MapTemplate map) {
         Location eye = player.getEyeLocation();
         Vector dir = eye.getDirection();
         if (dir.getY() >= -0.05) return null; // 抬头望天不产生地面落点
-        double t = (groundY - eye.getY()) / dir.getY();
-        if (t <= 0 || t > 120.0) return null;
         World w = eye.getWorld();
-        double hx = eye.getX() + dir.getX() * t;
-        double hz = eye.getZ() + dir.getZ() * t;
+
         double minX = map.origin().x() + map.bounds().box().minX() - 4;
         double maxX = map.origin().x() + map.bounds().box().maxX() + 4;
         double minZ = map.origin().z() + map.bounds().box().minZ() - 4;
         double maxZ = map.origin().z() + map.bounds().box().maxZ() + 4;
-        hx = Math.clamp(hx, minX, maxX);
-        hz = Math.clamp(hz, minZ, maxZ);
-        return new Location(w, hx, groundY, hz);
+
+        // 优先用真实方块射线求交，使放置预览贴合当前准星指向的方块顶面（不埋在地底）
+        var hitResult = w.rayTraceBlocks(eye, dir, 120.0, org.bukkit.FluidCollisionMode.NEVER, true);
+        if (hitResult != null && hitResult.getHitBlock() != null) {
+            Location pos = hitResult.getHitPosition().toLocation(w);
+            double hx = Math.clamp(pos.getX(), minX, maxX);
+            double hz = Math.clamp(pos.getZ(), minZ, maxZ);
+            double relX = hx - map.origin().x();
+            double relZ = hz - map.origin().z();
+            double surfaceY = Math.max(pos.getY(), hitResult.getHitBlock().getBoundingBox().getMaxY());
+            // 若命中了过高屋顶/装饰墙，回退到已录入地面高度
+            if (surfaceY > map.origin().y() + 4.5 || surfaceY < map.origin().y() - 4.0) {
+                surfaceY = map.surfaceWorldYAt(relX, relZ);
+            }
+            return new Location(w, hx, surfaceY, hz);
+        }
+
+        // 没碰到实体方块时，回退至地面平面求交，并自动抬升至区域表面 topY
+        double t = (groundY - eye.getY()) / dir.getY();
+        if (t <= 0 || t > 120.0) return null;
+        double hx = Math.clamp(eye.getX() + dir.getX() * t, minX, maxX);
+        double hz = Math.clamp(eye.getZ() + dir.getZ() * t, minZ, maxZ);
+        double surfaceY = map.surfaceWorldYAt(hx - map.origin().x(), hz - map.origin().z());
+        return new Location(w, hx, surfaceY, hz);
     }
 }

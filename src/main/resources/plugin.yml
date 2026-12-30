@@ -24,7 +24,7 @@ commands:
     permission: mlcgames.combat.admin
   clash:
     description: ClashMC 攻塔对战小游戏
-    usage: /clash [join|leave|deck|vote|world|map|admin]
+    usage: /clash [prepare|start|leave|deck|vote|world|map|admin]
 permissions:
   mlcgames.party.play:
     description: 参加新派对小游戏

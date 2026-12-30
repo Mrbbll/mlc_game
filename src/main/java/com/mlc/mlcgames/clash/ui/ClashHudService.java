@@ -64,6 +64,17 @@ public final class ClashHudService {
             Player p = cp.bukkit();
             if (p == null || !p.isOnline()) continue;
             Scoreboard sb = Bukkit.getScoreboardManager().getNewScoreboard();
+            // 同步注册红/蓝队到独立计分板，确保切换侧边栏后 Tab 列表仍显示阵营色
+            var redTeam = sb.registerNewTeam("clash_red");
+            redTeam.color(TeamSide.RED.textColor());
+            redTeam.prefix(MM.deserialize("<red>[红] </red>"));
+            var blueTeam = sb.registerNewTeam("clash_blue");
+            blueTeam.color(TeamSide.BLUE.textColor());
+            blueTeam.prefix(MM.deserialize("<blue>[蓝] </blue>"));
+            for (ClashPlayer member : players) {
+                if (member.team() == TeamSide.RED) redTeam.addEntry(member.name());
+                else if (member.team() == TeamSide.BLUE) blueTeam.addEntry(member.name());
+            }
             Objective obj = sb.registerNewObjective("clash", Criteria.DUMMY,
                     MM.deserialize("<gold><bold>ClashMC</bold></gold>"));
             obj.setDisplaySlot(DisplaySlot.SIDEBAR);

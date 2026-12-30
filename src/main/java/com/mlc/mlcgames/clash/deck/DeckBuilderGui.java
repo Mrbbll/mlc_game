@@ -13,6 +13,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -70,11 +71,16 @@ public final class DeckBuilderGui {
     private final CardRegistry registry;
     private final CardLoreRenderer loreRenderer;
     private final DeckStorage storage;
+    private CardEditGui cardEditGui;
 
     public DeckBuilderGui(CardRegistry registry, CardLoreRenderer loreRenderer, DeckStorage storage) {
         this.registry = registry;
         this.loreRenderer = loreRenderer;
         this.storage = storage;
+    }
+
+    public void setCardEditGui(CardEditGui cardEditGui) {
+        this.cardEditGui = cardEditGui;
     }
 
     public void open(Player player) {
@@ -148,11 +154,17 @@ public final class DeckBuilderGui {
                 List.of("<gray>当前 " + holder.selected().size() + " / 8，请补满后再保存</gray>")));
     }
 
-    public void handleClick(Player player, Inventory inv, DeckHolder holder, int slot) {
+    public void handleClick(Player player, Inventory inv, DeckHolder holder, int slot, ClickType click) {
         if (slot >= 0 && slot < PAGE_SIZE) {
             ItemStack clicked = inv.getItem(slot);
             String cardId = loreRenderer.readCardId(clicked);
             if (cardId == null) return;
+            // 仅管理员 Shift+左键可进入隐藏数值编辑界面（Lore 默认不提示）
+            if (click == ClickType.SHIFT_LEFT && cardEditGui != null
+                    && player.hasPermission("mlcgames.clash.admin")) {
+                cardEditGui.open(player, cardId);
+                return;
+            }
             if (holder.selected().contains(cardId)) {
                 holder.selected().remove(cardId);
             } else if (holder.selected().size() < 8) {
@@ -167,6 +179,11 @@ public final class DeckBuilderGui {
         if (slot >= 45 && slot <= 52) {
             int idx = slot - 45;
             if (idx < holder.selected().size()) {
+                if (click == ClickType.SHIFT_LEFT && cardEditGui != null
+                        && player.hasPermission("mlcgames.clash.admin")) {
+                    cardEditGui.open(player, holder.selected().get(idx));
+                    return;
+                }
                 holder.selected().remove(idx);
                 render(inv, holder);
             }

@@ -36,7 +36,13 @@ public final class CardLoreRenderer {
     }
 
     public ItemStack render(CardDefinition card, RenderMode mode) {
+        int displayCost = Math.clamp(card.cost(), 1, 64);
         ItemStack item = new ItemStack(card.icon());
+        // 确保武器/护甲/图腾等默认堆叠上限为 1 的原版图标也能正确显示费用堆叠数字
+        if (item.getMaxStackSize() < displayCost) {
+            item.setData(DataComponentTypes.MAX_STACK_SIZE, Math.max(10, displayCost));
+        }
+        item.setAmount(displayCost);
         boolean affordable = mode != RenderMode.HAND_NO_ELIXIR;
         String costColor = affordable ? "<aqua>" : "<red>";
         String costEnd = affordable ? "</aqua>" : "</red>";
@@ -151,15 +157,23 @@ public final class CardLoreRenderer {
         } else {
             lore.add(line(String.format(Locale.ROOT, "<gray>作用范围: <white>半径 %.1f 格</white></gray>", s.radius())));
         }
-        if (s.durationSeconds() > 0) {
+        if (s.summonCount() > 0 && s.summonUnitId() != null) {
+            double gap = s.durationSeconds() / Math.max(1, s.summonCount());
+            lore.add(line(String.format(Locale.ROOT,
+                    "<gray>持续召唤: <white>共 %d 只</white> <dark_gray>(约 %.2fs/只，全场可放)</dark_gray></gray>",
+                    s.summonCount(), gap)));
+        }
+        if (s.durationSeconds() > 0 && s.damage() > 0) {
             double perSec = s.damage() / s.durationSeconds();
             lore.add(line(String.format(Locale.ROOT,
                     "<gray>单位伤害: <red>⚔ %.0f</red> <dark_gray>(%.0f/s × %.1fs)</dark_gray></gray>",
                     s.damage(), perSec, s.durationSeconds())));
-        } else {
+        } else if (s.damage() > 0) {
             lore.add(line(String.format(Locale.ROOT, "<gray>单位伤害: <red>⚔ %.0f</red></gray>", s.damage())));
         }
-        lore.add(line(String.format(Locale.ROOT, "<gray>主防御塔伤害: <gold>🏰 %.0f</gold></gray>", s.towerDamage())));
+        if (s.towerDamage() > 0) {
+            lore.add(line(String.format(Locale.ROOT, "<gray>主防御塔伤害: <gold>🏰 %.0f</gold></gray>", s.towerDamage())));
+        }
         if (s.buildingMultiplier() > 1.01) {
             lore.add(line(String.format(Locale.ROOT, "<yellow>对部署建筑伤害: %.0f%% (%.0f)</yellow>",
                     s.buildingMultiplier() * 100.0, s.damage() * s.buildingMultiplier())));

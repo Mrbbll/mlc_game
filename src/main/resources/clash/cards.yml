@@ -830,6 +830,7 @@ cards:
       damage: 140
       tower-damage: 45
       stun-seconds: 0.5
+      lightning: true
       particle: ELECTRIC_SPARK
       sound: ENTITY_LIGHTNING_BOLT_THUNDER
       note: "0.5s 眩晕，打断远古熔岩塔激光"
@@ -848,6 +849,8 @@ cards:
       knockback: 1.25
       slow-seconds: 2.5
       slow-ratio: 0.35
+      visual-item: SNOWBALL
+      visual-scale: 2.6
       particle: SNOWFLAKE
       sound: ENTITY_SNOWBALL_THROW
       note: "强力击退 + 35% 减速"
@@ -865,7 +868,8 @@ cards:
       damage: 220
       tower-damage: 65
       ground-only: true
-      knockback: 1.35
+      knockback: 3.2
+      roll-block: OAK_LOG
       particle: BLOCK
       sound: BLOCK_WOOD_BREAK
       note: "仅对地，沿途强制击退地面单位"
@@ -916,7 +920,7 @@ cards:
       damage: 135
       tower-damage: 40
       ticks: 3
-      pull-strength: 0.85
+      pull-strength: 1.5
       particle: GUST_EMITTER_SMALL
       sound: ENTITY_WIND_CHARGE_WIND_BURST
       note: "持续向圆心强力牵引敌军"
@@ -953,6 +957,8 @@ cards:
       damage: 540
       tower-damage: 175
       knockback: 1.0
+      visual-item: FIRE_CHARGE
+      visual-scale: 2.4
       particle: FLAME
       sound: ENTITY_GENERIC_EXPLODE
       note: "中高爆发 + 击退斩杀后排"
@@ -1018,9 +1024,263 @@ cards:
       damage: 1150
       tower-damage: 350
       knockback: 1.4
+      visual-item: FIREWORK_ROCKET
+      visual-scale: 2.2
       particle: FIREWORK
       sound: ENTITY_FIREWORK_ROCKET_LARGE_BLAST
       note: "全场最高单发爆发 + 强击退"
+
+  graveyard_spell:
+    name: "骷髅墓园法术"
+    category: SPELL
+    cost: 5
+    icon: SOUL_SAND
+    spell:
+      kind: ZONE_DOT
+      duration: 9.0
+      radius: 3.5
+      damage: 0
+      tower-damage: 0
+      ticks: 15
+      summon-unit-id: _spawner_skeleton
+      summon-count: 15
+      particle: SOUL_FIRE_FLAME
+      sound: BLOCK_SOUL_SAND_BREAK
+      note: "全场任意位置开启墓园法阵，9 秒内在范围内持续破土召唤 15 只骷髅"
+
+  # ==================== 6.8 扩展兵种与攻城建筑（新一批） ====================
+  princess_archer:
+    name: "皇家公主"
+    category: UNIT
+    cost: 3
+    icon: SPECTRAL_ARROW
+    unit:
+      entity: SKELETON
+      count: 1
+      scale: 0.92
+      hp: 240
+      damage: 135
+      attack-interval: 2.8
+      range: 9.5
+      move-speed: 2.4
+      layer: GROUND
+      target: ALL
+      splash-radius: 2.2
+      projectile: FIRE_ARROW
+      equipment:
+        helmet: GOLDEN_HELMET
+        chest: TEAM_LEATHER_CHESTPLATE
+        main-hand: BOW
+        glint-main-hand: true
+      note: "9.5 格超远射程，烈焰火箭大范围溅射，可射出塔外"
+
+  elite_pandas:
+    name: "狂暴熊猫双雄"
+    category: UNIT
+    cost: 6
+    icon: BAMBOO
+    unit:
+      entity: PANDA
+      count: 2
+      scale: 1.15
+      hp: 1150
+      damage: 320
+      attack-interval: 1.3
+      range: 1.8
+      move-speed: 4.2
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      note: "双只高速凶猛大熊猫，高伤强推类似野蛮人精锐"
+
+  lance_prince:
+    name: "冲锋骑士王子"
+    category: UNIT
+    cost: 5
+    icon: GOLDEN_SWORD
+    unit:
+      entity: HORSE
+      passenger: VINDICATOR
+      count: 1
+      scale: 0.95
+      hp: 1650
+      damage: 300
+      attack-interval: 1.4
+      range: 2.0
+      move-speed: 2.8
+      layer: GROUND
+      target: GROUND_ONLY
+      splash-radius: 0.0
+      passenger-equipment:
+        helmet: GOLDEN_HELMET
+        chest: TEAM_LEATHER_CHESTPLATE
+        main-hand: TRIDENT
+        glint-main-hand: true
+      traits:
+        - type: CHARGE_DASH
+          charge-seconds: 1.8
+          speed-multiplier: 1.85
+          damage-multiplier: 2.0
+          knockback: 1.8
+      note: "持矛骑兵，蓄力冲锋后移速飙升且首击 2 倍暴击重撞"
+
+  zombie_crypt:
+    name: "尸潮墓穴"
+    category: BUILDING
+    cost: 4
+    icon: ROTTEN_FLESH
+    building:
+      core-entity: NONE
+      hp: 760
+      lifetime: 40.0
+      damage: 0
+      attack-interval: 0.0
+      range: 0.0
+      target: GROUND_ONLY
+      radius: 1.2
+      base-blocks:
+        - { dx: 0, dy: 0, dz: 0, material: MOSSY_COBBLESTONE, sx: 1.6, sy: 0.5, sz: 1.6 }
+        - { dx: 0, dy: 0.5, dz: 0, material: TEAM_CONCRETE, sx: 1.2, sy: 0.6, sz: 1.2 }
+        - { dx: 0, dy: 1.1, dz: 0, material: SPAWNER, sx: 0.85, sy: 0.85, sz: 0.85 }
+      core-offset-y: 1.4
+      traits:
+        - type: SPAWNER
+          unit-id: _spawner_baby_zombie
+          count: 2
+          interval: 5.5
+          lifetime: 0.0
+        - type: DEATH_EFFECT
+          unit-id: _spawner_baby_zombie
+          count: 3
+      note: "每 5.5s 产 2 只小僵尸，被毁爆出 3 只"
+
+  bee_hive_nest:
+    name: "狂蜂巢穴"
+    category: BUILDING
+    cost: 4
+    icon: BEE_NEST
+    building:
+      core-entity: NONE
+      hp: 680
+      lifetime: 38.0
+      damage: 0
+      attack-interval: 0.0
+      range: 0.0
+      target: ALL
+      radius: 1.2
+      base-blocks:
+        - { dx: 0, dy: 0, dz: 0, material: TEAM_CONCRETE, sx: 1.5, sy: 0.4, sz: 1.5 }
+        - { dx: 0, dy: 0.4, dz: 0, material: BEE_NEST, sx: 1.1, sy: 1.1, sz: 1.1 }
+        - { dx: 0, dy: 1.5, dz: 0, material: HONEY_BLOCK, sx: 0.65, sy: 0.4, sz: 0.65 }
+      core-offset-y: 1.4
+      traits:
+        - type: SPAWNER
+          unit-id: _spawner_bee
+          count: 2
+          interval: 6.5
+          lifetime: 0.0
+        - type: DEATH_EFFECT
+          unit-id: _spawner_bee
+          count: 3
+      note: "每 6.5s 产 2 只毒蜂，被毁爆出 3 只"
+
+  piglin_barracks:
+    name: "猪灵兵营"
+    category: BUILDING
+    cost: 6
+    icon: GOLD_BLOCK
+    building:
+      core-entity: NONE
+      hp: 1180
+      lifetime: 42.0
+      damage: 0
+      attack-interval: 0.0
+      range: 0.0
+      target: GROUND_ONLY
+      radius: 1.3
+      base-blocks:
+        - { dx: 0, dy: 0, dz: 0, material: NETHER_BRICKS, sx: 1.7, sy: 0.5, sz: 1.7 }
+        - { dx: 0, dy: 0.5, dz: 0, material: TEAM_CONCRETE, sx: 1.4, sy: 0.8, sz: 1.4 }
+        - { dx: 0, dy: 1.3, dz: 0, material: GOLD_BLOCK, sx: 0.9, sy: 0.5, sz: 0.9 }
+      core-offset-y: 1.6
+      traits:
+        - type: SPAWNER
+          unit-id: _spawner_piglin
+          count: 2
+          interval: 9.0
+          lifetime: 0.0
+        - type: DEATH_EFFECT
+          unit-id: _spawner_piglin
+          count: 3
+      note: "每 9.0s 产 2 名猪灵战士，被毁爆出 3 名"
+
+  xbow_tower:
+    name: "连弩高塔"
+    category: BUILDING
+    cost: 6
+    icon: DISPENSER
+    building:
+      core-entity: SKELETON
+      core-scale: 0.85
+      hp: 1250
+      lifetime: 30.0
+      damage: 34
+      attack-interval: 0.25
+      range: 11.5
+      target: GROUND_ONLY
+      radius: 1.3
+      base-blocks:
+        - { dx: 0, dy: 0, dz: 0, material: DEEPSLATE_BRICKS, sx: 1.6, sy: 0.9, sz: 1.6 }
+        - { dx: 0, dy: 0.9, dz: 0, material: TEAM_CONCRETE, sx: 1.2, sy: 0.5, sz: 1.2 }
+        - { dx: 0, dy: 1.4, dz: 0, material: DISPENSER, sx: 0.85, sy: 0.85, sz: 0.85 }
+      core-offset-y: 2.0
+      projectile: RAPID_ARROW
+      note: "11.5 格超远射程 + 0.25s 极速连发，可跨河直打敌塔"
+
+  mortar_cannon:
+    name: "重型迫击炮"
+    category: BUILDING
+    cost: 4
+    icon: ANVIL
+    building:
+      core-entity: NONE
+      hp: 1080
+      lifetime: 30.0
+      damage: 260
+      attack-interval: 4.5
+      range: 11.0
+      target: GROUND_ONLY
+      radius: 1.3
+      splash-radius: 3.2
+      base-blocks:
+        - { dx: 0, dy: 0, dz: 0, material: IRON_BLOCK, sx: 1.5, sy: 0.6, sz: 1.5 }
+        - { dx: 0, dy: 0.6, dz: 0, material: TEAM_CONCRETE, sx: 1.2, sy: 0.5, sz: 1.2 }
+        - { dx: 0, dy: 1.1, dz: 0, material: CAULDRON, sx: 1.0, sy: 1.0, sz: 1.0 }
+      core-offset-y: 1.5
+      projectile: MORTAR_SHELL
+      traits:
+        - type: MIN_RANGE
+          min: 3.5
+      note: "11.0 格超远高抛轰炸（3.5 格近身盲区），可跨河砸塔"
+
+  villager_barrel:
+    name: "村民飞桶"
+    category: SPELL
+    cost: 3
+    icon: BARREL
+    spell:
+      kind: PROJECTILE_CIRCLE
+      flight-seconds: 1.0
+      radius: 2.0
+      damage: 0
+      tower-damage: 0
+      visual-item: BARREL
+      visual-scale: 1.55
+      summon-unit-id: _barrel_villager
+      summon-count: 3
+      particle: CRIT
+      sound: ENTITY_ARROW_SHOOT
+      note: "全图任意位置抛射木桶，落地召出 3 名村民刺客"
 
 # 内部衍生单位（不进入 44 张卡池菜单，仅供召唤/分裂原语引用）
 internal-units:
@@ -1086,3 +1346,70 @@ internal-units:
     layer: GROUND
     target: BUILDINGS_ONLY
     splash-radius: 0.9
+
+  _spawner_baby_zombie:
+    name: "小僵尸兵"
+    entity: ZOMBIE
+    baby: true
+    scale: 0.90
+    hp: 135
+    damage: 60
+    attack-interval: 0.95
+    range: 1.4
+    move-speed: 3.9
+    layer: GROUND
+    target: GROUND_ONLY
+    splash-radius: 0.0
+    equipment:
+      chest: TEAM_LEATHER_CHESTPLATE
+      main-hand: WOODEN_SWORD
+
+  _spawner_bee:
+    name: "毒蜂兵"
+    entity: BEE
+    scale: 1.00
+    hp: 100
+    damage: 42
+    attack-interval: 0.95
+    range: 1.3
+    move-speed: 3.7
+    layer: AIR
+    target: ALL
+    splash-radius: 0.0
+    traits:
+      - type: STATUS_ON_HIT
+        status: POISON
+        duration: 2.0
+        total-damage: 28
+
+  _spawner_piglin:
+    name: "猪灵战士"
+    entity: PIGLIN
+    scale: 0.98
+    hp: 380
+    damage: 115
+    attack-interval: 1.25
+    range: 1.6
+    move-speed: 3.0
+    layer: GROUND
+    target: GROUND_ONLY
+    splash-radius: 0.0
+    equipment:
+      helmet: TEAM_LEATHER_HELMET
+      main-hand: GOLDEN_SWORD
+
+  _barrel_villager:
+    name: "村民刺客"
+    entity: VILLAGER
+    scale: 0.90
+    hp: 190
+    damage: 95
+    attack-interval: 1.0
+    range: 1.5
+    move-speed: 3.5
+    layer: GROUND
+    target: GROUND_ONLY
+    splash-radius: 0.0
+    equipment:
+      helmet: TEAM_LEATHER_HELMET
+      main-hand: IRON_SWORD

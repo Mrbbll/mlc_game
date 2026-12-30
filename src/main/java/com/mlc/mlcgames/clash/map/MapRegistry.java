@@ -93,6 +93,18 @@ public final class MapRegistry {
         save(template);
     }
 
+    public boolean delete(String id) {
+        if (id == null) return false;
+        MapTemplate removed = templates.remove(id.toLowerCase());
+        File file = new File(mapsDir, id.toLowerCase() + ".yml");
+        boolean fileDeleted = file.exists() && file.delete();
+        if (removed != null && !fileDeleted) {
+            File exact = new File(mapsDir, removed.id() + ".yml");
+            if (exact.exists()) fileDeleted = exact.delete();
+        }
+        return removed != null || fileDeleted;
+    }
+
     public void save(MapTemplate tpl) {
         if (!mapsDir.exists()) mapsDir.mkdirs();
         File file = new File(mapsDir, tpl.id() + ".yml");
@@ -110,6 +122,12 @@ public final class MapRegistry {
 
         yml.set("modifiers.elixir-multiplier", tpl.modifiers().elixirMultiplier());
         yml.set("modifiers.allow-river-jump", tpl.modifiers().allowRiverJump());
+        yml.set("modifiers.princess-range", tpl.modifiers().princessRange());
+        yml.set("modifiers.king-range", tpl.modifiers().kingRange());
+        yml.set("modifiers.princess-damage", tpl.modifiers().princessDamage());
+        yml.set("modifiers.princess-interval-ticks", tpl.modifiers().princessIntervalTicks());
+        yml.set("modifiers.king-damage", tpl.modifiers().kingDamage());
+        yml.set("modifiers.king-interval-ticks", tpl.modifiers().kingIntervalTicks());
 
         Box3D b = tpl.bounds().box();
         writeRelPos(yml.createSection("bounds.min"), new RelPos(b.minX(), b.minY(), b.minZ()));
@@ -204,7 +222,13 @@ public final class MapRegistry {
         ));
         tpl.setModifiers(new ModifiersSpec(
                 yml.getDouble("modifiers.elixir-multiplier", 1.0),
-                yml.getBoolean("modifiers.allow-river-jump", true)
+                yml.getBoolean("modifiers.allow-river-jump", true),
+                yml.getDouble("modifiers.princess-range", 7.5),
+                yml.getDouble("modifiers.king-range", 7.0),
+                yml.getDouble("modifiers.princess-damage", 90.0),
+                yml.getInt("modifiers.princess-interval-ticks", 16),
+                yml.getDouble("modifiers.king-damage", 110.0),
+                yml.getInt("modifiers.king-interval-ticks", 20)
         ));
 
         RelPos bMin = readRelPos(yml.getConfigurationSection("bounds.min"), new RelPos(-30, -5, -45));
@@ -303,11 +327,13 @@ public final class MapRegistry {
         m.put("min-z", b.minZ());
         m.put("max-x", b.maxX());
         m.put("max-z", b.maxZ());
+        m.put("top-y", b.topY());
         return m;
     }
 
     private static Box2D mapToBox2(Map<?, ?> m) {
-        return new Box2D(num(m.get("min-x")), num(m.get("min-z")), num(m.get("max-x")), num(m.get("max-z")));
+        double topY = m.containsKey("top-y") ? num(m.get("top-y")) : 0.0;
+        return new Box2D(num(m.get("min-x")), num(m.get("min-z")), num(m.get("max-x")), num(m.get("max-z")), topY);
     }
 
     private static Map<String, Object> box3Map(Box3D b) {

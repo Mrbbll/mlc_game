@@ -66,7 +66,11 @@ public final class MapGeometry {
         }
     }
 
-    public record Box2D(double minX, double minZ, double maxX, double maxZ) {
+    public record Box2D(double minX, double minZ, double maxX, double maxZ, double topY) {
+        public Box2D(double minX, double minZ, double maxX, double maxZ) {
+            this(minX, minZ, maxX, maxZ, 0.0);
+        }
+
         public Box2D {
             if (minX > maxX) {
                 double t = minX;
@@ -91,9 +95,9 @@ public final class MapGeometry {
 
         public Box2D mirror(Axis axis, double riverCenter) {
             if (axis == Axis.Z) {
-                return new Box2D(minX, 2.0 * riverCenter - maxZ, maxX, 2.0 * riverCenter - minZ);
+                return new Box2D(minX, 2.0 * riverCenter - maxZ, maxX, 2.0 * riverCenter - minZ, topY);
             }
-            return new Box2D(2.0 * riverCenter - maxX, minZ, 2.0 * riverCenter - minX, maxZ);
+            return new Box2D(2.0 * riverCenter - maxX, minZ, 2.0 * riverCenter - minX, maxZ, topY);
         }
     }
 
@@ -116,7 +120,7 @@ public final class MapGeometry {
         }
 
         public Box2D toBox2D() {
-            return new Box2D(minX, minZ, maxX, maxZ);
+            return new Box2D(minX, minZ, maxX, maxZ, maxY);
         }
 
         public RelPos center() {

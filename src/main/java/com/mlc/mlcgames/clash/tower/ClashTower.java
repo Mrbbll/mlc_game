@@ -33,6 +33,9 @@ public final class ClashTower {
     private double hp;
     private double damage;
     private double range;
+    private double rangeOverride = -1.0;
+    private double damageOverride = -1.0;
+    private int baseIntervalOverride = -1;
     private int attackIntervalTicks;
     private int volleyTargets;
     private int cooldownTicks;
@@ -63,6 +66,18 @@ public final class ClashTower {
         garrison.spawn(world, shootOrigin, team, spec.role(), defaultYaw);
     }
 
+    public void setRangeOverride(double range) {
+        this.rangeOverride = range;
+        if (range > 0) this.range = range;
+    }
+
+    public void setStatOverrides(double range, double damage, int baseIntervalTicks, int maxTeamSize) {
+        this.rangeOverride = range;
+        this.damageOverride = damage;
+        this.baseIntervalOverride = baseIntervalTicks;
+        applyScaling(maxTeamSize, false);
+    }
+
     public void applyScaling(int maxTeamSize, boolean resetHp) {
         double newMax = DynamicScalingPolicy.towerMaxHp(spec.role(), maxTeamSize);
         if (resetHp) {
@@ -73,9 +88,16 @@ public final class ClashTower {
             this.maxHp = newMax;
             this.hp = Math.min(newMax, newMax * ratio);
         }
-        this.damage = DynamicScalingPolicy.towerDamage(spec.role());
-        this.range = DynamicScalingPolicy.towerRange(spec.role());
-        this.attackIntervalTicks = DynamicScalingPolicy.towerAttackIntervalTicks(spec.role(), maxTeamSize);
+        this.damage = damageOverride > 0 ? damageOverride : DynamicScalingPolicy.towerDamage(spec.role());
+        this.range = rangeOverride > 0 ? rangeOverride : DynamicScalingPolicy.towerRange(spec.role());
+        if (baseIntervalOverride > 0) {
+            int min = spec.role() == TowerRole.KING ? DynamicScalingPolicy.KING_MIN_INTERVAL : DynamicScalingPolicy.PRINCESS_MIN_INTERVAL;
+            int n = Math.max(1, maxTeamSize);
+            this.attackIntervalTicks = Math.max(Math.min(min, baseIntervalOverride),
+                    (int) Math.round(baseIntervalOverride / (1.0 + 0.18 * (n - 1))));
+        } else {
+            this.attackIntervalTicks = DynamicScalingPolicy.towerAttackIntervalTicks(spec.role(), maxTeamSize);
+        }
         this.volleyTargets = DynamicScalingPolicy.towerVolleyTargets(maxTeamSize);
         visual.updateHpDisplay(team, spec.role(), hp, maxHp, awake, destroyed);
     }
@@ -142,6 +164,13 @@ public final class ClashTower {
     }
 
     public void tick(List<ClashUnit> enemyUnits) {
+        tick(enemyUnits, null, java.util.List.of(), null);
+    }
+
+    public void tick(List<ClashUnit> enemyUnits,
+                     com.mlc.mlcgames.clash.packet.VirtualProjectileService projectiles,
+                     java.util.Collection<org.bukkit.entity.Player> viewers,
+                     java.util.function.Consumer<ClashUnit> onUnitKilled) {
         if (destroyed) return;
         if (stunTicks > 0) stunTicks--;
         if (freezeTicks > 0) {
@@ -154,7 +183,6 @@ public final class ClashTower {
         }
         if (!awake || stunTicks > 0) return;
 
-        int speedStep = (rageTicks > 0) ? 2 : 1; // 简化狂暴加速，精准通过浮点积累控制
         cooldownTicks -= (rageTicks > 0) ? (int) Math.round(1.0 + rageBoost) : 1;
         if (cooldownTicks > 0) return;
 
@@ -176,13 +204,29 @@ public final class ClashTower {
         recentAttackers.removeIf(id -> candidates.stream().noneMatch(u -> u.id().equals(id)));
 
         int shots = Math.min(volleyTargets, candidates.size());
+        boolean kingShot = spec.role() == TowerRole.KING;
+        Location muzzle = shootOrigin.clone().add(0, kingShot ? 1.15 : 0.95, 0);
         for (int i = 0; i < shots; i++) {
             ClashUnit target = candidates.get(i);
-            if (i == 0) garrison.aimAndSwing(target.location());
-            spawnBeam(shootOrigin, target.location().clone().add(0, 0.8, 0));
-            target.damage(damage, null, null);
+            Location impactLoc = target.location().clone().add(0, 0.85, 0);
+            if (i == 0) garrison.aimAndSwing(impactLoc);
+            if (projectiles != null && viewers != null && !viewers.isEmpty()) {
+                double hitDmg = damage;
+                projectiles.launchFireball(muzzle, impactLoc, kingShot, viewers, () -> {
+                    if (target.isAlive() && target.damage(hitDmg, null, null) && onUnitKilled != null) {
+                        onUnitKilled.accept(target);
+                    }
+                });
+            } else {
+                spawnBeam(muzzle, impactLoc);
+                if (target.damage(damage, null, null) && onUnitKilled != null) {
+                    onUnitKilled.accept(target);
+                }
+            }
         }
-        world.playSound(shootOrigin, Sound.ENTITY_ARROW_SHOOT, 0.7f, 1.1f);
+        if (projectiles == null || viewers == null || viewers.isEmpty()) {
+            world.playSound(muzzle, Sound.ENTITY_ARROW_SHOOT, 0.7f, 1.1f);
+        }
         cooldownTicks = rageTicks > 0
                 ? Math.max(4, (int) Math.round(attackIntervalTicks / (1.0 + rageBoost)))
                 : attackIntervalTicks;

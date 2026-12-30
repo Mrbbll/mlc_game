@@ -42,7 +42,7 @@ public final class CastInputListener implements Listener {
             deckGui.open(player);
         } else if (item.getType() == Material.MAP) {
             event.setCancelled(true);
-            MapVoteGui.open(player, arena.mapSelector());
+            MapVoteGui.open(player, arena);
         }
     }
 }

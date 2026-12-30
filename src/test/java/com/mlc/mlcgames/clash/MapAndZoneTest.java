@@ -42,4 +42,23 @@ class MapAndZoneTest {
         assertEquals(26.0, mirSpawn.z(), 1e-6);
         assertEquals(-180.0f, mirSpawn.yaw(), 1e-3);
     }
+
+    @Test
+    void evenAndOddWidthBoundsAutoCenterSymmetrically() {
+        // 偶数格：方块 x=10..29（共 20 格，连续区间 [10, 30]）→ 中心 20.0
+        double evenCenter = (10.0 + 30.0) * 0.5;
+        assertEquals(20.0, evenCenter, 1e-6);
+        Box2D leftEven = new Box2D(10 - evenCenter, -10, 20 - evenCenter, 0);
+        Box2D rightEven = leftEven.mirror(Axis.X, 0.0);
+        assertEquals(0.0, rightEven.minX(), 1e-6);
+        assertEquals(10.0, rightEven.maxX(), 1e-6);
+
+        // 奇数格：方块 x=10..28（共 19 格，连续区间 [10, 29]）→ 中心 19.5
+        double oddCenter = (10.0 + 29.0) * 0.5;
+        assertEquals(19.5, oddCenter, 1e-6);
+        Box2D firstBlock = new Box2D(10 - oddCenter, 0, 11 - oddCenter, 1);
+        Box2D mirroredBlock = firstBlock.mirror(Axis.X, 0.0);
+        assertEquals(28.0 - oddCenter, mirroredBlock.minX(), 1e-6);
+        assertEquals(29.0 - oddCenter, mirroredBlock.maxX(), 1e-6);
+    }
 }

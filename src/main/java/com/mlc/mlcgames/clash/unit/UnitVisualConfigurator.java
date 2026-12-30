@@ -46,21 +46,22 @@ public final class UnitVisualConfigurator {
         entity.setSilent(coreBuildingEntity);
         if (entity instanceof Mob mob) {
             mob.setAI(false); // 全部寻路与攻击由模块内部 ClashUnitGoal 精确驱动，杜绝原版随机行为
+            mob.setGravity(false); // 高度由 ClashUnitGoal.resolveGroundY 精确贴合方块表面，防止陷地/抖动
         }
 
-        // 2. 体型缩放 Attribute.SCALE
-        AttributeInstance scaleAttr = entity.getAttribute(Attribute.SCALE);
-        if (scaleAttr != null && scale > 0) {
-            scaleAttr.setBaseValue(scale);
-        }
-
-        // 3. 幼年/体型
+        // 2. 先设定原版幼年/史莱姆尺寸，再应用 Attribute.SCALE，确保碰撞箱与乘客血条挂点准确
         if (baby) {
             if (entity instanceof Zombie z) z.setBaby();
             else if (entity instanceof Ageable a) a.setBaby();
         }
         if (entity instanceof Slime slime && slimeSize > 0) {
             slime.setSize(slimeSize);
+        }
+
+        // 3. 体型缩放 Attribute.SCALE
+        AttributeInstance scaleAttr = entity.getAttribute(Attribute.SCALE);
+        if (scaleAttr != null && scale > 0) {
+            scaleAttr.setBaseValue(scale);
         }
 
         // 4. MC 原生生物强制避坑清单 (§5.1)
@@ -86,12 +87,20 @@ public final class UnitVisualConfigurator {
             shulker.setGravity(false);
         }
         if (entity instanceof Enderman) {
-            entity.setGravity(true);
+            entity.setGravity(false);
         }
         if (entity instanceof Bee bee) {
             bee.setAnger(999999);
             bee.setHasStung(false);
             bee.setGravity(false);
+        }
+        if (entity instanceof org.bukkit.entity.Horse horse) {
+            horse.setTamed(true);
+            horse.getInventory().setSaddle(new ItemStack(Material.SADDLE));
+        }
+        if (entity instanceof org.bukkit.entity.Panda panda) {
+            panda.setMainGene(org.bukkit.entity.Panda.Gene.AGGRESSIVE);
+            panda.setHiddenGene(org.bukkit.entity.Panda.Gene.AGGRESSIVE);
         }
         if (entity instanceof MagmaCube) {
             // 原版 AI 与死亡分裂均已由模块接管/拦截
@@ -126,18 +135,62 @@ public final class UnitVisualConfigurator {
         if (spec.offHand() != null) eq.setItemInOffHand(resolveItem(spec.offHand(), leather, false));
     }
 
+    /**
+     * 创建直接挂载于坐骑 mount（1 级乘客，避免 HOGLIN→PIGLIN→TextDisplay 二级嵌套导致血条不显示）的 TextDisplay 血条。
+     * 有骑手时自动将 yOffset 抬高至骑手头盔上方。
+     */
+    public static org.bukkit.entity.TextDisplay spawnHealthDisplay(LivingEntity mount, LivingEntity passenger) {
+        if (mount == null || !mount.isValid()) return null;
+        mount.setCustomNameVisible(false);
+        if (passenger != null) passenger.setCustomNameVisible(false);
+        float yOffset = (passenger != null && passenger.isValid())
+                ? (float) Math.max(1.5, passenger.getHeight() + 0.25)
+                : 0.35f;
+        org.bukkit.entity.TextDisplay td = mount.getWorld().spawn(
+                mount.getLocation().add(0, mount.getHeight() + yOffset, 0),
+                org.bukkit.entity.TextDisplay.class,
+                d -> {
+                    d.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+                    d.setAlignment(org.bukkit.entity.TextDisplay.TextAlignment.CENTER);
+                    d.setSeeThrough(true);
+                    d.setShadowed(true);
+                    d.setBackgroundColor(Color.fromARGB(110, 0, 0, 0));
+                    d.setViewRange(2.0f);
+                    d.setTransformation(new org.bukkit.util.Transformation(
+                            new org.joml.Vector3f(0.0f, yOffset, 0.0f),
+                            new org.joml.AxisAngle4f(),
+                            new org.joml.Vector3f(0.82f, 0.82f, 0.82f),
+                            new org.joml.AxisAngle4f()
+                    ));
+                    d.setPersistent(false);
+                    d.setInvulnerable(true);
+                }
+        );
+        mount.addPassenger(td);
+        return td;
+    }
+
+    public static void updateHealthBar(org.bukkit.entity.TextDisplay hpDisplay, TeamSide team,
+                                       double hp, double maxHp, double shield, double maxShield) {
+        if (hpDisplay == null || !hpDisplay.isValid()) return;
+        hpDisplay.text(MM.deserialize(formatHealthBar(team, hp, maxHp, shield)));
+    }
+
     public static void updateHealthBar(LivingEntity entity, TeamSide team, double hp, double maxHp,
                                        double shield, double maxShield) {
         if (entity == null || !entity.isValid()) return;
+        entity.customName(MM.deserialize(formatHealthBar(team, hp, maxHp, shield)));
+        entity.setCustomNameVisible(true);
+    }
+
+    private static String formatHealthBar(TeamSide team, double hp, double maxHp, double shield) {
         double ratio = maxHp > 0 ? Math.clamp(hp / maxHp, 0.0, 1.0) : 0.0;
         int filled = (int) Math.round(ratio * 6);
         String shieldText = shield > 0.5 ? String.format(Locale.ROOT, "<aqua>🛡%.0f</aqua> ", shield) : "";
-        String bar = team.miniMessageTag() + "■ " + shieldText
+        return team.miniMessageTag() + "■ " + shieldText
                 + team.miniMessageTag() + "▌".repeat(filled)
                 + "<dark_gray>" + "▌".repeat(6 - filled) + "</dark_gray>"
                 + " <white>" + Math.round(Math.max(0, hp)) + "</white>";
-        entity.customName(MM.deserialize(bar));
-        entity.setCustomNameVisible(true);
     }
 
     private static ItemStack resolveItem(String token, Color leather, boolean glint) {

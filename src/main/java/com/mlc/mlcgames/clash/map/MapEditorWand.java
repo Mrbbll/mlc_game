@@ -91,19 +91,35 @@ public final class MapEditorWand {
         ));
     }
 
-    public Box3D requireSelectionBox3D(Player player, RelPos origin) {
+    public boolean hasSelection(Player player) {
+        Location a = pos1.get(player.getUniqueId());
+        Location b = pos2.get(player.getUniqueId());
+        return a != null && b != null && a.getWorld() == b.getWorld();
+    }
+
+    /** 返回世界绝对连续区间 [minBlock, maxBlock + 1.0]，适合自动计算奇/偶数格精确几何中心。 */
+    public Box3D requireWorldSelectionBox3D(Player player) {
         Location a = pos1.get(player.getUniqueId());
         Location b = pos2.get(player.getUniqueId());
         if (a == null || b == null || a.getWorld() != b.getWorld()) {
             throw new IllegalStateException("请先用 /clash map wand 在同一世界内选择 pos1 与 pos2。");
         }
-        double minX = Math.min(a.getBlockX(), b.getBlockX()) - origin.x();
-        double minY = Math.min(a.getBlockY(), b.getBlockY()) - origin.y();
-        double minZ = Math.min(a.getBlockZ(), b.getBlockZ()) - origin.z();
-        double maxX = Math.max(a.getBlockX(), b.getBlockX()) + 1.0 - origin.x();
-        double maxY = Math.max(a.getBlockY(), b.getBlockY()) + 1.0 - origin.y();
-        double maxZ = Math.max(a.getBlockZ(), b.getBlockZ()) + 1.0 - origin.z();
-        return new Box3D(minX, minY, minZ, maxX, maxY, maxZ);
+        return new Box3D(
+                Math.min(a.getBlockX(), b.getBlockX()),
+                Math.min(a.getBlockY(), b.getBlockY()),
+                Math.min(a.getBlockZ(), b.getBlockZ()),
+                Math.max(a.getBlockX(), b.getBlockX()) + 1.0,
+                Math.max(a.getBlockY(), b.getBlockY()) + 1.0,
+                Math.max(a.getBlockZ(), b.getBlockZ()) + 1.0
+        );
+    }
+
+    public Box3D requireSelectionBox3D(Player player, RelPos origin) {
+        Box3D w = requireWorldSelectionBox3D(player);
+        return new Box3D(
+                w.minX() - origin.x(), w.minY() - origin.y(), w.minZ() - origin.z(),
+                w.maxX() - origin.x(), w.maxY() - origin.y(), w.maxZ() - origin.z()
+        );
     }
 
     public Box2D requireSelectionBox2D(Player player, RelPos origin) {

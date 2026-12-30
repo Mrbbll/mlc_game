@@ -87,9 +87,7 @@ public final class VirtualPreviewService {
 
     public void load(JavaPlugin plugin) {
         File file = new File(plugin.getDataFolder(), "clash/visuals.yml");
-        if (!file.exists()) {
-            plugin.saveResource("clash/visuals.yml", false);
-        }
+        plugin.saveResource("clash/visuals.yml", true);
         YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
         this.translationY = (float) yml.getDouble("rendering.translation-y", 0.05);
         this.interpolationDuration = yml.getInt("rendering.interpolation-duration", 2);
@@ -104,19 +102,19 @@ public final class VirtualPreviewService {
         if (baseType == null) baseType = ItemTypes.PAPER;
 
         modelItems.clear();
-        putModel(baseType, IndicatorKind.DEPLOY_VALID, yml.getString("models.deploy-valid", "clash:indicator/deploy_valid"));
-        putModel(baseType, IndicatorKind.DEPLOY_INVALID, yml.getString("models.deploy-invalid", "clash:indicator/deploy_invalid"));
-        putModel(baseType, IndicatorKind.SPELL_AOE, yml.getString("models.spell-aoe", "clash:indicator/spell_aoe"));
-        putModel(baseType, IndicatorKind.SPELL_LINE, yml.getString("models.spell-line", "clash:indicator/spell_line"));
-        putModel(baseType, IndicatorKind.BUILDING_FOOTPRINT, yml.getString("models.building-footprint", "clash:indicator/building_footprint"));
-        putModel(baseType, IndicatorKind.TEAMMATE_PREVIEW, yml.getString("models.teammate-preview", "clash:indicator/teammate_preview"));
+        putModel(baseType, IndicatorKind.DEPLOY_VALID, yml.getString("models.deploy-valid", "mlcgames:clash/indicator/deploy_valid"));
+        putModel(baseType, IndicatorKind.DEPLOY_INVALID, yml.getString("models.deploy-invalid", "mlcgames:clash/indicator/deploy_invalid"));
+        putModel(baseType, IndicatorKind.SPELL_AOE, yml.getString("models.spell-aoe", "mlcgames:clash/indicator/spell_aoe"));
+        putModel(baseType, IndicatorKind.SPELL_LINE, yml.getString("models.spell-line", "mlcgames:clash/indicator/spell_line"));
+        putModel(baseType, IndicatorKind.BUILDING_FOOTPRINT, yml.getString("models.building-footprint", "mlcgames:clash/indicator/building_footprint"));
+        putModel(baseType, IndicatorKind.TEAMMATE_PREVIEW, yml.getString("models.teammate-preview", "mlcgames:clash/indicator/teammate_preview"));
     }
 
     private void putModel(ItemType baseType, IndicatorKind kind, String keyStr) {
         ItemStack stack = ItemStack.builder().type(baseType).amount(1).build();
         ResourceLocation loc = keyStr.contains(":")
                 ? new ResourceLocation(keyStr.substring(0, keyStr.indexOf(':')), keyStr.substring(keyStr.indexOf(':') + 1))
-                : new ResourceLocation("clash", keyStr);
+                : new ResourceLocation("mlcgames", keyStr);
         stack.setComponent(ComponentTypes.ITEM_MODEL, new ItemModel(loc));
         modelItems.put(kind, stack);
     }

@@ -24,6 +24,7 @@ public final class ClashUnit {
     private final UnitSpec spec;
     private final LivingEntity mount;
     private final LivingEntity passenger; // 可为 null
+    private final org.bukkit.entity.TextDisplay hpDisplay;
     private final int aiBucket;
 
     private double hp;
@@ -43,6 +44,8 @@ public final class ClashUnit {
     private int burstGapTicks;
     private double suicideFuseTicks = -1;
     private boolean suicideTriggered = false;
+    private int chargeTicks = 0;
+    private boolean charging = false;
 
     // 状态效果
     private int poisonTicks;
@@ -89,7 +92,10 @@ public final class ClashUnit {
                 default -> {}
             }
         }
-        UnitVisualConfigurator.updateHealthBar(mount, team, hp, maxHp, shield, maxShield);
+        // 将 TextDisplay 血条直接作为坐骑 mount 的 1 级乘客（有骑手时抬高 yOffset 越过骑手头盔），
+        // 避免 HOGLIN -> PIGLIN -> TextDisplay 二级嵌套骑乘导致血条在客户端不显示
+        this.hpDisplay = UnitVisualConfigurator.spawnHealthDisplay(mount, passenger);
+        UnitVisualConfigurator.updateHealthBar(this.hpDisplay, team, hp, maxHp, shield, maxShield);
     }
 
     public UUID id() { return id; }
@@ -146,6 +152,11 @@ public final class ClashUnit {
     public void setSuicideFuseTicks(double v) { this.suicideFuseTicks = v; }
     public boolean suicideTriggered() { return suicideTriggered; }
     public void setSuicideTriggered(boolean v) { this.suicideTriggered = v; }
+    public int chargeTicks() { return chargeTicks; }
+    public void setChargeTicks(int v) { this.chargeTicks = Math.max(0, v); }
+    public boolean isCharging() { return charging; }
+    public void setCharging(boolean v) { this.charging = v; }
+    public void resetCharge() { this.chargeTicks = 0; this.charging = false; }
 
     public boolean isStunnedOrFrozen() { return stunTicks > 0 || freezeTicks > 0; }
     public double currentSpeedMultiplier() {
@@ -177,8 +188,8 @@ public final class ClashUnit {
         slowRatio = Math.max(slowRatio, ratio);
     }
 
-    public void applyStun(int ticks) { stunTicks = Math.max(stunTicks, ticks); }
-    public void applyFreeze(int ticks) { freezeTicks = Math.max(freezeTicks, ticks); }
+    public void applyStun(int ticks) { stunTicks = Math.max(stunTicks, ticks); resetCharge(); }
+    public void applyFreeze(int ticks) { freezeTicks = Math.max(freezeTicks, ticks); resetCharge(); }
     public void applyRage(int ticks, double boost) {
         rageTicks = Math.max(rageTicks, ticks);
         rageBoost = Math.max(rageBoost, boost);
@@ -188,16 +199,25 @@ public final class ClashUnit {
         if (!isAlive() || strength <= 0.01) return;
         Vector dir = mount.getLocation().toVector().subtract(source.toVector()).setY(0);
         if (dir.lengthSquared() < 1e-4) dir = new Vector(0, 0, team == TeamSide.RED ? -1 : 1);
-        dir.normalize().multiply(Math.min(1.6, strength * 0.55));
-        dir.setY(Math.min(0.8, upward));
+        dir.normalize().multiply(Math.min(4.5, strength * 0.85));
+        dir.setY(Math.min(1.0, upward));
         Location next = mount.getLocation().clone().add(dir.getX(), Math.max(0.0, dir.getY() * 0.35), dir.getZ());
-        mount.teleport(next);
+        teleportTo(next);
+    }
+
+    /** 保留乘客（骑手与头顶 TextDisplay 血条）的安全传送；若血条意外脱落则自动重新挂载。 */
+    public void teleportTo(Location next) {
+        if (mount == null || !mount.isValid()) return;
+        mount.teleport(next, io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
+        if (hpDisplay != null && hpDisplay.isValid() && !mount.getPassengers().contains(hpDisplay)) {
+            mount.addPassenger(hpDisplay);
+        }
     }
 
     public void heal(double amount) {
         if (!isAlive() || amount <= 0) return;
         hp = Math.min(maxHp, hp + amount);
-        UnitVisualConfigurator.updateHealthBar(mount, team, hp, maxHp, shield, maxShield);
+        UnitVisualConfigurator.updateHealthBar(hpDisplay, team, hp, maxHp, shield, maxShield);
         mount.getWorld().spawnParticle(Particle.HEART, mount.getLocation().add(0, 1.5, 0), 4, 0.3, 0.3, 0.3, 0);
     }
 
@@ -223,7 +243,7 @@ public final class ClashUnit {
             onBlinkRequest.run();
         }
         // 事件驱动刷新血条
-        UnitVisualConfigurator.updateHealthBar(mount, team, hp, maxHp, shield, maxShield);
+        UnitVisualConfigurator.updateHealthBar(hpDisplay, team, hp, maxHp, shield, maxShield);
         mount.playHurtAnimation(0.0f);
         return false;
     }
@@ -276,6 +296,7 @@ public final class ClashUnit {
 
     public void removeEntities() {
         alive = false;
+        if (hpDisplay != null && hpDisplay.isValid()) hpDisplay.remove();
         if (passenger != null && passenger.isValid()) passenger.remove();
         if (mount != null && mount.isValid()) mount.remove();
     }

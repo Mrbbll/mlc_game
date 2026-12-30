@@ -35,6 +35,29 @@ public final class ProtectionListener implements Listener {
     public void onDamage(EntityDamageEvent event) {
         if (event.getEntity() instanceof Player p && arena.isParticipant(p.getUniqueId())) {
             event.setCancelled(true);
+            return;
+        }
+        // 屏蔽竞技场/副本世界内所有非 /kill 的原版伤害（尖牙/阳光/火焰/摔落/窒息/岩浆块等），
+        // 避免原版血量仅 10~50 的生物（恶魂/骷髅/蜜蜂等）被原版伤害直接秒杀，血量 100% 由模块接管
+        if (event.getCause() != EntityDamageEvent.DamageCause.KILL
+                && isClashWorld(event.getEntity().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onCombust(org.bukkit.event.entity.EntityCombustEvent event) {
+        // 阻止正午阳光点燃骷髅/僵尸/幻翼等亡灵单位
+        if (isClashWorld(event.getEntity().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onTransform(org.bukkit.event.entity.EntityTransformEvent event) {
+        // 阻止猪灵/疣猪兽/僵尸/苦力怕等原版形态转化
+        if (isClashWorld(event.getEntity().getWorld())) {
+            event.setCancelled(true);
         }
     }
 
@@ -85,17 +108,32 @@ public final class ProtectionListener implements Listener {
         if (arena.isParticipant(event.getPlayer().getUniqueId())) event.setCancelled(true);
     }
 
+    private boolean isClashWorld(org.bukkit.World world) {
+        if (world == null) return false;
+        String name = world.getName();
+        return name.equalsIgnoreCase(arenaWorldName)
+                || name.startsWith(com.mlc.mlcgames.clash.map.ArenaWorldManager.TEMP_WORLD_PREFIX);
+    }
+
+    @EventHandler
+    public void onEntityDamageByEntity(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        // 屏蔽唤魔者尖牙的原版伤害，避免友军误伤及与模块伤害重复结算
+        if (event.getDamager() instanceof org.bukkit.entity.EvokerFangs
+                && isClashWorld(event.getDamager().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler
     public void onExplode(EntityExplodeEvent event) {
-        if (event.getLocation().getWorld() != null
-                && event.getLocation().getWorld().getName().equalsIgnoreCase(arenaWorldName)) {
+        if (isClashWorld(event.getLocation().getWorld())) {
             event.blockList().clear();
         }
     }
 
     @EventHandler
     public void onSlimeSplit(SlimeSplitEvent event) {
-        if (event.getEntity().getWorld().getName().equalsIgnoreCase(arenaWorldName)) {
+        if (isClashWorld(event.getEntity().getWorld())) {
             event.setCancelled(true); // 岩浆怪分裂完全由模块 RECURSIVE_SPLIT 控制
         }
     }
@@ -104,6 +142,14 @@ public final class ProtectionListener implements Listener {
     public void onDeath(PlayerDeathEvent event) {
         if (arena.isParticipant(event.getEntity().getUniqueId())) {
             event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onEntityDeath(org.bukkit.event.entity.EntityDeathEvent event) {
+        if (isClashWorld(event.getEntity().getWorld()) && !(event.getEntity() instanceof Player)) {
+            event.getDrops().clear();
+            event.setDroppedExp(0);
         }
     }
 

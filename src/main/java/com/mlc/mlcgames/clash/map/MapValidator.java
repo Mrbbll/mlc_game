@@ -68,8 +68,8 @@ public final class MapValidator {
             if (kingCount != 1) {
                 errors.add(side.displayName() + " 必须且只能有 1 座 KING 主塔（当前 " + kingCount + "）");
             }
-            if (princessCount < 1 || princessCount > 3) {
-                errors.add(side.displayName() + " PRINCESS 副塔数量需在 1~3 之间（当前 " + princessCount + "）");
+            if (princessCount < 1) {
+                errors.add(side.displayName() + " 至少需要 1 座 PRINCESS 副塔（当前 " + princessCount + "，不设上限）");
             }
             for (TowerSpec tower : layout.towers()) {
                 if (!tower.id().startsWith(side.towerPrefix())) {

@@ -3,6 +3,8 @@ arena-world:
   name: clash_arenas
   auto-create: true
   platform-y: 63
+  # 克隆到副本世界时，低于此高度的模板会自动抬升到此 Y（避免虚空底色发黑；想全蓝天可设为 64）
+  match-ground-y: 0
 
 matchmaking:
   min-players-to-start: 2

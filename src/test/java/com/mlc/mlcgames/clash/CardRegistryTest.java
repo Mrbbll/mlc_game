@@ -52,15 +52,19 @@ class CardRegistryTest {
             }
         }
 
-        assertEquals(44, cardCount, "Expected exactly 44 cards");
-        assertEquals(27, categories.getOrDefault("UNIT", 0));
-        assertEquals(5, categories.getOrDefault("BUILDING", 0));
-        assertEquals(12, categories.getOrDefault("SPELL", 0));
-        assertEquals(44, icons.size(), "All 44 cards must have unique vanilla Material icons");
+        assertEquals(54, cardCount, "Expected exactly 54 cards");
+        assertEquals(30, categories.getOrDefault("UNIT", 0));
+        assertEquals(10, categories.getOrDefault("BUILDING", 0));
+        assertEquals(14, categories.getOrDefault("SPELL", 0));
+        assertEquals(54, icons.size(), "All 54 cards must have unique vanilla Material icons");
 
         assertTrue(internalIds.contains("_summoned_vex"));
         assertTrue(internalIds.contains("_spawner_skeleton"));
         assertTrue(internalIds.contains("_magma_medium"));
         assertTrue(internalIds.contains("_magma_small"));
+        assertTrue(internalIds.contains("_spawner_baby_zombie"));
+        assertTrue(internalIds.contains("_spawner_bee"));
+        assertTrue(internalIds.contains("_spawner_piglin"));
+        assertTrue(internalIds.contains("_barrel_villager"));
     }
 }

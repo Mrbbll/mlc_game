@@ -46,9 +46,57 @@ public final class CardRegistry {
         File target = new File(plugin.getDataFolder(), "clash/cards.yml");
         if (!target.exists()) {
             plugin.saveResource("clash/cards.yml", false);
+        } else {
+            // 自动合并新版本新增的卡牌与内部衍生单位，保留管理员已通过 Shift+左键 修改过的旧卡数值
+            try (InputStream bundled = plugin.getResource("clash/cards.yml")) {
+                if (bundled != null) {
+                    YamlConfiguration existing = YamlConfiguration.loadConfiguration(target);
+                    YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+                            new InputStreamReader(bundled, StandardCharsets.UTF_8));
+                    int added = 0;
+                    for (String root : List.of("cards", "internal-units")) {
+                        ConfigurationSection dSec = defaults.getConfigurationSection(root);
+                        if (dSec == null) continue;
+                        for (String key : dSec.getKeys(false)) {
+                            if (!existing.contains(root + "." + key)) {
+                                existing.set(root + "." + key, dSec.get(key));
+                                added++;
+                            }
+                        }
+                    }
+                    if (added > 0) {
+                        existing.save(target);
+                        plugin.getLogger().info("[Clash] 已自动向 clash/cards.yml 补充 " + added + " 项新增卡牌/衍生单位（旧卡数值已保留）");
+                    }
+                }
+            } catch (Exception e) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "[Clash] 自动合并 cards.yml 新卡牌失败", e);
+            }
         }
         YamlConfiguration yml = YamlConfiguration.loadConfiguration(target);
         loadFromYaml(yml, plugin.getLogger());
+    }
+
+    /** 实时修改单张卡牌的某个数值字段，持久化写回 clash/cards.yml 并热重载内存。 */
+    public synchronized void updateCardValue(JavaPlugin plugin, String cardId, String subPath, Object value) {
+        updateYamlValue(plugin, "cards." + cardId + "." + subPath, value);
+    }
+
+    /** 实时修改 cards.yml 中任意完整路径字段（支持 cards.* 与 internal-units.*），持久化并热重载。 */
+    public synchronized void updateYamlValue(JavaPlugin plugin, String fullPath, Object value) {
+        File target = new File(plugin.getDataFolder(), "clash/cards.yml");
+        if (!target.exists()) {
+            plugin.saveResource("clash/cards.yml", false);
+        }
+        YamlConfiguration yml = YamlConfiguration.loadConfiguration(target);
+        yml.set(fullPath, value);
+        try {
+            yml.save(target);
+        } catch (java.io.IOException e) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "[Clash] 保存卡牌数值失败: " + fullPath, e);
+            return;
+        }
+        loadFromYaml(yml, null);
     }
 
     public void loadFromResource(InputStream stream, Logger logger) {
@@ -234,7 +282,13 @@ public final class CardRegistry {
                 s.getDouble("pull-strength", 0.0),
                 s.getDouble("ally-rage-boost", 0.0),
                 particle,
-                sound
+                sound,
+                s.contains("visual-item") ? Material.matchMaterial(s.getString("visual-item", "")) : null,
+                s.getDouble("visual-scale", 2.0),
+                s.contains("roll-block") ? Material.matchMaterial(s.getString("roll-block", "")) : null,
+                s.getBoolean("lightning", false),
+                s.getString("summon-unit-id", null),
+                Math.max(0, s.getInt("summon-count", 0))
         );
     }
 

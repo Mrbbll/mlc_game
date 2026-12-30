@@ -31,6 +31,10 @@ public class Teammanager {
     public static Team sandgame_team_1;
     public static Team sandgame_team_2;
 
+    public static Team clash_prepareteam;
+    public static Team clash_red;
+    public static Team clash_blue;
+
     public static Team team_1;
     public static Team team_2;
     public static Team team_3;
@@ -62,6 +66,12 @@ public class Teammanager {
         sandgame_prepareteam = createTeam("sandgame_prepareteam", NamedTextColor.YELLOW);
         sandgame_team_1 = createTeam("sandgame_team_1", NamedTextColor.RED);
         sandgame_team_2 = createTeam("sandgame_team_2", NamedTextColor.BLUE);
+
+        clash_prepareteam = createTeam("clash_prepareteam", NamedTextColor.YELLOW);
+        clash_red = createTeam("clash_red", NamedTextColor.RED);
+        clash_red.prefix(Component.text("[红] ", NamedTextColor.RED));
+        clash_blue = createTeam("clash_blue", NamedTextColor.BLUE);
+        clash_blue.prefix(Component.text("[蓝] ", NamedTextColor.BLUE));
 
         team_1 = createTeam("AQUA", NamedTextColor.AQUA);
         team_1.displayName(Component.text("青队"));
@@ -130,7 +140,8 @@ public class Teammanager {
 
     //清空队伍
     public static void cleanTeam(Team team) {
-        for (String entry : team.getEntries()) team.removeEntry(entry);
+        if (team == null) return;
+        for (String entry : new HashSet<>(team.getEntries())) team.removeEntry(entry);
     }
 
     //检查是否存在

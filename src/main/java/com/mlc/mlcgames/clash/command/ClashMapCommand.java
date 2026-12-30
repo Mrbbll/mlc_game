@@ -1,6 +1,7 @@
 package com.mlc.mlcgames.clash.command;
 
 import com.mlc.mlcgames.clash.map.ArenaWorldManager;
+import com.mlc.mlcgames.clash.map.MapEditorGui;
 import com.mlc.mlcgames.clash.map.MapEditorWand;
 import com.mlc.mlcgames.clash.map.MapGeometry.Axis;
 import com.mlc.mlcgames.clash.map.MapGeometry.Box2D;
@@ -38,13 +39,15 @@ public final class ClashMapCommand {
     private final MapRegistry registry;
     private final MapEditorWand wand;
     private final MapParticlePreviewer previewer;
+    private final MapEditorGui editorGui;
 
     public ClashMapCommand(ArenaWorldManager worldManager, MapRegistry registry,
-                           MapEditorWand wand, MapParticlePreviewer previewer) {
+                           MapEditorWand wand, MapParticlePreviewer previewer, MapEditorGui editorGui) {
         this.worldManager = worldManager;
         this.registry = registry;
         this.wand = wand;
         this.previewer = previewer;
+        this.editorGui = editorGui;
     }
 
     public boolean execute(CommandSender sender, String[] args) {
@@ -63,6 +66,11 @@ public final class ClashMapCommand {
         try {
             String sub = args[1].toLowerCase();
             switch (sub) {
+                case "menu" -> {
+                    MapTemplate map = requireMap(args, 2);
+                    wand.setActiveMap(p.getUniqueId(), map.id());
+                    editorGui.open(p, map);
+                }
                 case "wand" -> {
                     p.getInventory().addItem(wand.createWand());
                     p.sendMessage(MM.deserialize("<green>已发放 Clash 建图选区魔杖（左键 pos1 / 右键 pos2）。</green>"));
@@ -92,31 +100,198 @@ public final class ClashMapCommand {
                     if (registry.get(id) != null) throw new IllegalStateException("地图 ID 已存在: " + id);
                     String display = String.join(" ", Arrays.copyOfRange(args, 3, args.length));
                     Location loc = p.getLocation();
-                    RelPos origin = new RelPos(Math.floor(loc.getX()) + 0.5, Math.floor(loc.getY()), Math.floor(loc.getZ()) + 0.5);
-                    MapTemplate map = new MapTemplate(id, loc.getWorld().getName(), origin);
-                    map.setDisplayName(display);
-                    registry.registerAndSave(map);
-                    wand.setActiveMap(p.getUniqueId(), id);
-                    p.sendMessage(MM.deserialize("<green>已创建地图模板 <yellow>" + id + "</yellow>，origin 已设为你当前脚下。</green>"));
+                    double groundY = Math.floor(loc.getY());
+                    RelPos origin;
+                    MapTemplate map;
+                    if (wand.hasSelection(p)) {
+                        Box3D wb = wand.requireWorldSelectionBox3D(p);
+                        origin = new RelPos((wb.minX() + wb.maxX()) * 0.5, groundY, (wb.minZ() + wb.maxZ()) * 0.5);
+                        map = new MapTemplate(id, loc.getWorld().getName(), origin);
+                        map.setBounds(new BoundsSpec(
+                                new Box3D(wb.minX() - origin.x(), wb.minY() - groundY, wb.minZ() - origin.z(),
+                                        wb.maxX() - origin.x(), wb.maxY() - groundY, wb.maxZ() - origin.z()),
+                                4, 22
+                        ));
+                        map.setDisplayName(display);
+                        registry.registerAndSave(map);
+                        wand.setActiveMap(p.getUniqueId(), id);
+                        p.sendMessage(MM.deserialize(String.format(
+                                "<green>已按选区创建地图 <yellow>%s</yellow>！自动推算几何中心: <aqua>(%.1f, %.1f, %.1f)</aqua>（兼容奇/偶数格）。</green>",
+                                id, origin.x(), origin.y(), origin.z())));
+                    } else {
+                        origin = new RelPos(Math.floor(loc.getX()) + 0.5, groundY, Math.floor(loc.getZ()) + 0.5);
+                        map = new MapTemplate(id, loc.getWorld().getName(), origin);
+                        map.setDisplayName(display);
+                        registry.registerAndSave(map);
+                        wand.setActiveMap(p.getUniqueId(), id);
+                        p.sendMessage(MM.deserialize("<green>已创建地图模板 <yellow>" + id
+                                + "</yellow>；接下来用魔杖框选大边界并执行 <aqua>/clash map setbounds " + id
+                                + " &lt;flyMinY&gt; &lt;flyMaxY&gt;</aqua> 即可自动推算精确中心。</green>"));
+                    }
                 }
                 case "setbounds" -> {
                     MapTemplate map = requireMap(args, 2);
                     if (args.length < 5) throw new IllegalArgumentException("用法: /clash map setbounds <id> <flyMinY> <flyMaxY>");
-                    Box3D box = wand.requireSelectionBox3D(p, map.origin());
+                    Box3D wb = wand.requireWorldSelectionBox3D(p);
                     double fMin = Double.parseDouble(args[3]);
                     double fMax = Double.parseDouble(args[4]);
-                    map.setBounds(new BoundsSpec(box, fMin, fMax));
+                    // 自动推算整个大边界的精确 X/Z 几何中心（偶数格落在整数线，奇数格落在 .5）
+                    RelPos newOrigin = new RelPos((wb.minX() + wb.maxX()) * 0.5, map.origin().y(), (wb.minZ() + wb.maxZ()) * 0.5);
+                    map.recenterOrigin(newOrigin);
+                    Box3D relBounds = new Box3D(
+                            wb.minX() - newOrigin.x(), wb.minY() - newOrigin.y(), wb.minZ() - newOrigin.z(),
+                            wb.maxX() - newOrigin.x(), wb.maxY() - newOrigin.y(), wb.maxZ() - newOrigin.z()
+                    );
+                    map.setBounds(new BoundsSpec(relBounds, fMin, fMax));
                     registry.save(map);
-                    p.sendMessage(MM.deserialize("<green>已更新 bounds 与飞行高度区间 [" + fMin + ", " + fMax + "]。</green>"));
+                    int sizeX = (int) Math.round(wb.maxX() - wb.minX());
+                    int sizeZ = (int) Math.round(wb.maxZ() - wb.minZ());
+                    p.sendMessage(MM.deserialize(String.format(
+                            "<green>已更新 bounds（%d×%d 格）与飞行高度 [%s, %s]！</green>\n<gray>已自动推算对称中心 origin: <aqua>(%.1f, %.1f, %.1f)</aqua>，并同步平移已有元素坐标。</gray>",
+                            sizeX, sizeZ, fMin, fMax, newOrigin.x(), newOrigin.y(), newOrigin.z())));
+                }
+                case "setgroundy" -> {
+                    MapTemplate map = requireMap(args, 2);
+                    double newY = Math.floor(p.getLocation().getY());
+                    RelPos newOrigin = new RelPos(map.origin().x(), newY, map.origin().z());
+                    map.recenterOrigin(newOrigin);
+                    registry.save(map);
+                    p.sendMessage(MM.deserialize("<green>已将地面基准高度 origin.y 更新为 <aqua>" + newY + "</aqua>（已自动平移已有相对 Y）。</green>"));
+                }
+                case "info" -> {
+                    MapTemplate map = requireMap(args, 2);
+                    p.sendMessage(MM.deserialize(String.format(
+                            "<gold>══ 地图详情: %s (%s) ══</gold>\n"
+                                    + "<gray>世界: <white>%s</white> | 中心 origin: <aqua>(%.1f, %.1f, %.1f)</aqua> | 河道轴: <yellow>%s</yellow> 半宽 %.1f</gray>\n"
+                                    + "<gray>禁放区: <white>%d</white> 个 | 桥梁: <white>%d</white> 座 | 红塔: <white>%d</white> | 蓝塔: <white>%d</white></gray>",
+                            map.id(), map.enabled() ? "<green>启用</green>" : "<red>未校验</red>",
+                            map.worldName(), map.origin().x(), map.origin().y(), map.origin().z(),
+                            map.river().axis(), map.river().halfWidth(),
+                            map.blockedZones().size(), map.bridges().size(),
+                            map.team(TeamSide.RED).towers().size(), map.team(TeamSide.BLUE).towers().size())));
+                    for (int i = 0; i < map.blockedZones().size(); i++) {
+                        Box2D b = map.blockedZones().get(i);
+                        p.sendMessage(MM.deserialize(String.format(" <red>block[%d]</red> <gray>(%.1f, %.1f) ~ (%.1f, %.1f)</gray>",
+                                i, b.minX(), b.minZ(), b.maxX(), b.maxZ())));
+                    }
+                    for (BridgeSpec br : map.bridges()) {
+                        p.sendMessage(MM.deserialize(String.format(" <gold>bridge %s</gold> <gray>center=(%.1f, %.1f)</gray>",
+                                br.id(), br.center().x(), br.center().z())));
+                    }
+                    for (TeamSide side : TeamSide.values()) {
+                        for (DeployZoneSpec z : map.team(side).deployZones()) {
+                            p.sendMessage(MM.deserialize(" " + side.miniMessageTag() + "zone " + z.id()
+                                    + "</" + side.name().toLowerCase() + "> <gray>(" + z.boxes().size() + "框"
+                                    + (z.unlockedByTower() != null ? ", 依赖=" + z.unlockedByTower() : ", 默认") + ")</gray>"));
+                        }
+                        for (TowerSpec t : map.team(side).towers()) {
+                            p.sendMessage(MM.deserialize(" " + side.miniMessageTag() + "tower " + t.id()
+                                    + "</" + side.name().toLowerCase() + "> <gray>(" + t.role() + ")</gray>"));
+                        }
+                    }
+                }
+                case "delete" -> {
+                    MapTemplate map = requireMap(args, 2);
+                    previewer.stopAll();
+                    registry.delete(map.id());
+                    p.sendMessage(MM.deserialize("<yellow>已删除地图模板 <white>" + map.id() + "</white> 及其配置文件。</yellow>"));
+                }
+                case "delblock" -> {
+                    MapTemplate map = requireMap(args, 2);
+                    if (args.length < 4 || "list".equalsIgnoreCase(args[3])) {
+                        p.sendMessage(MM.deserialize("<gold>禁放区列表 (" + map.blockedZones().size() + "):</gold>"));
+                        for (int i = 0; i < map.blockedZones().size(); i++) {
+                            Box2D b = map.blockedZones().get(i);
+                            p.sendMessage(MM.deserialize(String.format(" <yellow>[%d]</yellow> <gray>(%.1f, %.1f) ~ (%.1f, %.1f)</gray>",
+                                    i, b.minX(), b.minZ(), b.maxX(), b.maxZ())));
+                        }
+                        p.sendMessage(MM.deserialize("<gray>删除用法: /clash map delblock " + map.id() + " &lt;编号|all&gt;</gray>"));
+                    } else if ("all".equalsIgnoreCase(args[3])) {
+                        int n = map.blockedZones().size();
+                        map.blockedZones().clear();
+                        registry.save(map);
+                        p.sendMessage(MM.deserialize("<yellow>已清空 " + n + " 个禁放区。</yellow>"));
+                    } else {
+                        int idx = Integer.parseInt(args[3]);
+                        if (idx < 0 || idx >= map.blockedZones().size()) {
+                            throw new IllegalArgumentException("编号越界（有效范围 0~" + (map.blockedZones().size() - 1) + "）");
+                        }
+                        map.blockedZones().remove(idx);
+                        registry.save(map);
+                        p.sendMessage(MM.deserialize("<yellow>已删除禁放区 #" + idx + "（剩余 " + map.blockedZones().size() + " 个）。</yellow>"));
+                    }
+                }
+                case "delbridge" -> {
+                    MapTemplate map = requireMap(args, 2);
+                    if (args.length < 4) throw new IllegalArgumentException("用法: /clash map delbridge <id> <bridgeId|all>");
+                    if ("all".equalsIgnoreCase(args[3])) {
+                        int n = map.bridges().size();
+                        map.bridges().clear();
+                        registry.save(map);
+                        p.sendMessage(MM.deserialize("<yellow>已清空 " + n + " 座桥梁。</yellow>"));
+                    } else {
+                        boolean removed = map.bridges().removeIf(br -> br.id().equalsIgnoreCase(args[3]));
+                        if (!removed) throw new IllegalStateException("找不到桥梁: " + args[3]);
+                        registry.save(map);
+                        p.sendMessage(MM.deserialize("<yellow>已删除桥梁 " + args[3] + "。</yellow>"));
+                    }
+                }
+                case "delzone" -> {
+                    MapTemplate map = requireMap(args, 2);
+                    TeamSide side = requireSide(args, 3);
+                    if (args.length < 5) throw new IllegalArgumentException("用法: /clash map delzone <id> <RED|BLUE> <zoneId|all>");
+                    if ("all".equalsIgnoreCase(args[4])) {
+                        int n = map.team(side).deployZones().size();
+                        map.team(side).deployZones().clear();
+                        registry.save(map);
+                        p.sendMessage(MM.deserialize("<yellow>已清空 " + side.displayName() + " 的 " + n + " 个部署区。</yellow>"));
+                    } else {
+                        boolean removed = map.team(side).deployZones().removeIf(z -> z.id().equalsIgnoreCase(args[4]));
+                        if (!removed) throw new IllegalStateException("找不到部署区: " + args[4]);
+                        registry.save(map);
+                        p.sendMessage(MM.deserialize("<yellow>已删除 " + side.displayName() + " 部署区 " + args[4] + "。</yellow>"));
+                    }
+                }
+                case "deltower" -> {
+                    MapTemplate map = requireMap(args, 2);
+                    TeamSide side = requireSide(args, 3);
+                    if (args.length < 5) throw new IllegalArgumentException("用法: /clash map deltower <id> <RED|BLUE> <towerId|all>");
+                    if ("all".equalsIgnoreCase(args[4])) {
+                        int n = map.team(side).towers().size();
+                        map.team(side).towers().clear();
+                        registry.save(map);
+                        p.sendMessage(MM.deserialize("<yellow>已清空 " + side.displayName() + " 的 " + n + " 座防御塔。</yellow>"));
+                    } else {
+                        boolean removed = map.team(side).towers().removeIf(t -> t.id().equalsIgnoreCase(args[4]));
+                        if (!removed) throw new IllegalStateException("找不到防御塔: " + args[4]);
+                        registry.save(map);
+                        p.sendMessage(MM.deserialize("<yellow>已删除 " + side.displayName() + " 防御塔 " + args[4] + "。</yellow>"));
+                    }
                 }
                 case "setriver" -> {
                     MapTemplate map = requireMap(args, 2);
-                    if (args.length < 5) throw new IllegalArgumentException("用法: /clash map setriver <id> <X|Z> <halfWidth>");
-                    Axis axis = Axis.parse(args[3]);
-                    double halfW = Double.parseDouble(args[4]);
-                    map.setRiver(new RiverSpec(axis, 0.0, halfW));
+                    Box3D wb = wand.requireWorldSelectionBox3D(p);
+                    double widthX = wb.maxX() - wb.minX();
+                    double widthZ = wb.maxZ() - wb.minZ();
+                    Axis axis;
+                    double center;
+                    double halfW;
+                    if (widthX >= widthZ) {
+                        // 河流沿 X 方向延伸、沿 Z 方向较窄 → 红蓝沿 Z 轴对抗
+                        axis = Axis.Z;
+                        center = (wb.minZ() + wb.maxZ()) * 0.5 - map.origin().z();
+                        halfW = widthZ * 0.5;
+                    } else {
+                        // 河流沿 Z 方向延伸、沿 X 方向较窄 → 红蓝沿 X 轴对抗
+                        axis = Axis.X;
+                        center = (wb.minX() + wb.maxX()) * 0.5 - map.origin().x();
+                        halfW = widthX * 0.5;
+                    }
+                    map.setRiver(new RiverSpec(axis, center, halfW));
                     registry.save(map);
-                    p.sendMessage(MM.deserialize("<green>已设置河道轴 <yellow>" + axis + "</yellow> 半宽 <yellow>" + halfW + "</yellow>。</green>"));
+                    p.sendMessage(MM.deserialize(String.format(
+                            "<green>已按选区（%d×%d 格）设置河流！</green>\n<gray>自动推算对抗轴: <yellow>%s</yellow> | 中心: <aqua>%.1f</aqua> | 半宽: <aqua>%.1f</aqua></gray>\n<gray>提示: 若需要河道禁止放兵/盖建筑，保持当前选区再执行 <aqua>/clash map addblock %s</aqua></gray>",
+                            (int) Math.round(widthX), (int) Math.round(widthZ), axis, center, halfW, map.id())));
                 }
                 case "addblock" -> {
                     MapTemplate map = requireMap(args, 2);
@@ -130,14 +305,15 @@ public final class ClashMapCommand {
                     if (args.length < 4) throw new IllegalArgumentException("用法: /clash map addbridge <id> <bridgeId>");
                     String bridgeId = args[3];
                     Box3D b = wand.requireSelectionBox3D(p, map.origin());
-                    RelPos center = new RelPos(b.center().x(), 0, b.center().z());
+                    double surfaceY = b.maxY();
+                    RelPos center = new RelPos(b.center().x(), surfaceY, b.center().z());
                     RelPos redEntry, blueEntry;
                     if (map.river().axis() == Axis.Z) {
-                        redEntry = new RelPos(center.x(), 0, b.minZ() - 1.0);
-                        blueEntry = new RelPos(center.x(), 0, b.maxZ() + 1.0);
+                        redEntry = new RelPos(center.x(), surfaceY, b.minZ() - 1.0);
+                        blueEntry = new RelPos(center.x(), surfaceY, b.maxZ() + 1.0);
                     } else {
-                        redEntry = new RelPos(b.minX() - 1.0, 0, center.z());
-                        blueEntry = new RelPos(b.maxX() + 1.0, 0, center.z());
+                        redEntry = new RelPos(b.minX() - 1.0, surfaceY, center.z());
+                        blueEntry = new RelPos(b.maxX() + 1.0, surfaceY, center.z());
                     }
                     map.bridges().removeIf(br -> br.id().equalsIgnoreCase(bridgeId));
                     map.bridges().add(new BridgeSpec(bridgeId, redEntry, center, blueEntry));
@@ -181,10 +357,10 @@ public final class ClashMapCommand {
                     TowerRole role = TowerRole.parse(args[5]);
                     if (role == null) throw new IllegalArgumentException("塔角色只能是 PRINCESS 或 KING");
                     Box3D struct = wand.requireSelectionBox3D(p, map.origin());
-                    Box3D hitbox = new Box3D(struct.minX(), struct.minY(), struct.minZ(),
-                            struct.maxX(), Math.max(struct.minY() + 1, struct.maxY() - 1.0), struct.maxZ());
-                    RelPos shoot = new RelPos(struct.center().x(), struct.maxY() + 0.2, struct.center().z());
-                    RelPos hpDisp = new RelPos(shoot.x(), shoot.y() + 2.0, shoot.z());
+                    // hitbox 严格使用完整选区最低点到最高点，shootOrigin 贴合塔顶面（不再多加 +0.2）
+                    Box3D hitbox = struct;
+                    RelPos shoot = new RelPos(struct.center().x(), struct.maxY(), struct.center().z());
+                    RelPos hpDisp = new RelPos(shoot.x(), shoot.y() + 2.2, shoot.z());
                     map.team(side).towers().removeIf(t -> t.id().equalsIgnoreCase(towerId));
                     map.team(side).towers().add(new TowerSpec(towerId, role, hitbox, struct, shoot, hpDisp));
                     registry.save(map);
@@ -278,8 +454,9 @@ public final class ClashMapCommand {
     private void sendHelp(Player p) {
         p.sendMessage(MM.deserialize(
                 "<gold>Clash 建图指令:</gold>\n"
-                        + "<yellow>/clash map wand|list|tp &lt;id&gt;|create &lt;id&gt; &lt;name&gt;</yellow>\n"
-                        + "<yellow>/clash map setbounds|setriver|addblock|addbridge|setspawn|addzone|addtower</yellow>\n"
+                        + "<yellow>/clash map menu &lt;id&gt;|wand|list|info &lt;id&gt;|tp &lt;id&gt;|create &lt;id&gt; &lt;name&gt;|delete &lt;id&gt;</yellow>\n"
+                        + "<yellow>/clash map setbounds|setgroundy|setriver|addblock|addbridge|setspawn|addzone|addtower</yellow>\n"
+                        + "<yellow>/clash map delblock|delbridge|delzone|deltower</yellow>\n"
                         + "<yellow>/clash map setplayers|seticon|setweight|setmodifier|mirror|preview|validate</yellow>"));
     }
 }

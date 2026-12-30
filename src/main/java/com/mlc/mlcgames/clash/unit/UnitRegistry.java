@@ -16,6 +16,7 @@ public final class UnitRegistry {
     private final Map<UUID, BuildingInstance> buildings = new ConcurrentHashMap<>();
     private final SpatialBucketIndex<ClashUnit> unitIndex;
     private final List<Runnable> activeSpellTicks = new ArrayList<>();
+    private final java.util.Set<org.bukkit.entity.Entity> tempEntities = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public UnitRegistry(int bucketSize) {
         this.unitIndex = new SpatialBucketIndex<>(bucketSize);
@@ -86,11 +87,27 @@ public final class UnitRegistry {
     public void runSpellEffects() {
         if (activeSpellTicks.isEmpty()) return;
         List<Runnable> snapshot = new ArrayList<>(activeSpellTicks);
-        for (Runnable r : snapshot) r.run();
+        for (Runnable r : snapshot) {
+            try {
+                r.run();
+            } catch (Throwable t) {
+                activeSpellTicks.remove(r);
+                org.bukkit.Bukkit.getLogger().log(java.util.logging.Level.WARNING,
+                        "[Clash] 法术持续效果执行异常，已自动移除以防阻断对局逻辑", t);
+            }
+        }
     }
 
     public void removeSpellEffect(Runnable tickTask) {
         activeSpellTicks.remove(tickTask);
+    }
+
+    public void trackEntity(org.bukkit.entity.Entity entity) {
+        if (entity != null) tempEntities.add(entity);
+    }
+
+    public void untrackEntity(org.bukkit.entity.Entity entity) {
+        if (entity != null) tempEntities.remove(entity);
     }
 
     public int unitCount() { return units.size(); }
@@ -102,6 +119,10 @@ public final class UnitRegistry {
         unitIndex.clear();
         for (BuildingInstance b : List.copyOf(buildings.values())) b.remove();
         buildings.clear();
+        for (org.bukkit.entity.Entity e : List.copyOf(tempEntities)) {
+            if (e != null && e.isValid()) e.remove();
+        }
+        tempEntities.clear();
         activeSpellTicks.clear();
     }
 }

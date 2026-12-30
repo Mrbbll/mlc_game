@@ -16,9 +16,9 @@ rendering:
   base-model-size: 1.0
 
 models:
-  deploy-valid: "clash:indicator/deploy_valid"
-  deploy-invalid: "clash:indicator/deploy_invalid"
-  spell-aoe: "clash:indicator/spell_aoe"
-  spell-line: "clash:indicator/spell_line"
-  building-footprint: "clash:indicator/building_footprint"
-  teammate-preview: "clash:indicator/teammate_preview"
+  deploy-valid: "mlcgames:clash/indicator/deploy_valid"
+  deploy-invalid: "mlcgames:clash/indicator/deploy_invalid"
+  spell-aoe: "mlcgames:clash/indicator/spell_aoe"
+  spell-line: "mlcgames:clash/indicator/spell_line"
+  building-footprint: "mlcgames:clash/indicator/building_footprint"
+  teammate-preview: "mlcgames:clash/indicator/teammate_preview"

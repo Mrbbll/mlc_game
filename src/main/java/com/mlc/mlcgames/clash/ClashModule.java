@@ -7,14 +7,17 @@ import com.mlc.mlcgames.clash.command.ClashAdminCommand;
 import com.mlc.mlcgames.clash.command.ClashCommand;
 import com.mlc.mlcgames.clash.command.ClashMapCommand;
 import com.mlc.mlcgames.clash.command.ClashWorldCommand;
+import com.mlc.mlcgames.clash.deck.CardEditGui;
 import com.mlc.mlcgames.clash.deck.DeckBuilderGui;
 import com.mlc.mlcgames.clash.deck.DeckStorage;
 import com.mlc.mlcgames.clash.listener.CastInputListener;
 import com.mlc.mlcgames.clash.listener.DeckGuiListener;
+import com.mlc.mlcgames.clash.listener.MapEditorGuiListener;
 import com.mlc.mlcgames.clash.listener.MapVoteListener;
 import com.mlc.mlcgames.clash.listener.MapWandListener;
 import com.mlc.mlcgames.clash.listener.ProtectionListener;
 import com.mlc.mlcgames.clash.map.ArenaWorldManager;
+import com.mlc.mlcgames.clash.map.MapEditorGui;
 import com.mlc.mlcgames.clash.map.MapEditorWand;
 import com.mlc.mlcgames.clash.map.MapParticlePreviewer;
 import com.mlc.mlcgames.clash.map.MapRegistry;
@@ -54,9 +57,16 @@ public final class ClashModule implements AutoCloseable {
         String arenaWorldName = config.getString("arena-world.name", "clash_arenas");
         int platformY = config.getInt("arena-world.platform-y", 63);
         this.worldManager = new ArenaWorldManager(plugin, arenaWorldName, platformY);
-        if (config.getBoolean("arena-world.auto-create", true)) {
-            worldManager.ensureLoaded();
-        }
+        worldManager.setMatchGroundY(config.getInt("arena-world.match-ground-y", 0));
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (config.getBoolean("arena-world.auto-create", true)) {
+                try {
+                    worldManager.ensureLoaded();
+                } catch (RuntimeException e) {
+                    plugin.getLogger().log(java.util.logging.Level.SEVERE, "[Clash] 自动加载虚空世界失败", e);
+                }
+            }
+        });
 
         this.mapRegistry = new MapRegistry(plugin);
         mapRegistry.loadAll();
@@ -72,6 +82,9 @@ public final class ClashModule implements AutoCloseable {
         deckStorage.load();
 
         this.deckGui = new DeckBuilderGui(cardRegistry, loreRenderer, deckStorage);
+        CardEditGui cardEditGui = new CardEditGui(plugin, cardRegistry);
+        cardEditGui.setReturnGui(deckGui);
+        deckGui.setCardEditGui(cardEditGui);
 
         this.visibility = new CommanderVisibilityInterceptor();
         visibility.register();
@@ -84,9 +97,11 @@ public final class ClashModule implements AutoCloseable {
         arena.reloadSettings(config);
         arena.startTicker();
 
+        MapEditorGui editorGui = new MapEditorGui(worldManager, mapRegistry, wand, previewer);
         var pm = Bukkit.getPluginManager();
         pm.registerEvents(new CastInputListener(arena, deckGui), plugin);
-        pm.registerEvents(new DeckGuiListener(deckGui), plugin);
+        pm.registerEvents(new DeckGuiListener(deckGui, cardEditGui), plugin);
+        pm.registerEvents(new MapEditorGuiListener(editorGui), plugin);
         pm.registerEvents(new MapVoteListener(arena), plugin);
         pm.registerEvents(new MapWandListener(wand, mapRegistry), plugin);
         pm.registerEvents(new ProtectionListener(arena, previewer, arenaWorldName), plugin);
@@ -94,7 +109,7 @@ public final class ClashModule implements AutoCloseable {
         ClashCommand cmd = new ClashCommand(
                 this,
                 new ClashWorldCommand(worldManager),
-                new ClashMapCommand(worldManager, mapRegistry, wand, previewer),
+                new ClashMapCommand(worldManager, mapRegistry, wand, previewer, editorGui),
                 new ClashAdminCommand(this)
         );
         var clashCmd = Objects.requireNonNull(plugin.getCommand("clash"), "plugin.yml 缺少 clash 命令");
@@ -110,6 +125,7 @@ public final class ClashModule implements AutoCloseable {
                 config.getString("arena-world.name", "clash_arenas"),
                 config.getInt("arena-world.platform-y", 63)
         );
+        worldManager.setMatchGroundY(config.getInt("arena-world.match-ground-y", 0));
         mapRegistry.loadAll();
         cardRegistry.load(plugin);
         previews.load(plugin);

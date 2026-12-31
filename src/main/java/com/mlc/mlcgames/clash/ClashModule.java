@@ -103,6 +103,7 @@ public final class ClashModule implements AutoCloseable {
         pm.registerEvents(new DeckGuiListener(deckGui, cardEditGui), plugin);
         pm.registerEvents(new MapEditorGuiListener(editorGui), plugin);
         pm.registerEvents(new MapVoteListener(arena), plugin);
+        pm.registerEvents(new com.mlc.mlcgames.clash.listener.TeamSelectListener(arena), plugin);
         pm.registerEvents(new MapWandListener(wand, mapRegistry), plugin);
         pm.registerEvents(new ProtectionListener(arena, previewer, arenaWorldName), plugin);
 
@@ -116,7 +117,7 @@ public final class ClashModule implements AutoCloseable {
         clashCmd.setExecutor(cmd);
         clashCmd.setTabCompleter(cmd);
 
-        plugin.getLogger().info("[Clash] ClashMC 模块已启用（44 卡数据驱动 + 内置虚空世界 + PacketEvents 隐身/预览）。");
+        plugin.getLogger().info("[Clash] ClashMC 模块已启用（54 卡数据驱动 + 内置虚空世界 + PacketEvents 隐身/预览）。");
     }
 
     public void reloadAll() {

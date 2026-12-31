@@ -48,6 +48,11 @@ public final class TowerVisualService {
     }
 
     public void updateHpDisplay(TeamSide team, TowerRole role, double hp, double maxHp, boolean awake, boolean destroyed) {
+        updateHpDisplay(team, role, hp, maxHp, awake, destroyed, "");
+    }
+
+    public void updateHpDisplay(TeamSide team, TowerRole role, double hp, double maxHp,
+                                boolean awake, boolean destroyed, String statusTag) {
         if (hpDisplay == null || !hpDisplay.isValid()) return;
         if (destroyed) {
             removeHpDisplay();
@@ -57,9 +62,10 @@ public final class TowerVisualService {
         int filled = (int) Math.round(ratio * 10);
         String bar = team.miniMessageTag() + "█".repeat(filled) + "<dark_gray>" + "█".repeat(10 - filled) + "</dark_gray>";
         String state = (role == TowerRole.KING && !awake) ? " <gray>[休眠中]</gray>" : "";
+        String extra = (statusTag != null && !statusTag.isEmpty()) ? " " + statusTag : "";
         String text = String.format(Locale.ROOT,
-                "%s♛ %s%s\n%s\n<white>%.0f / %.0f</white>",
-                team.miniMessageTag(), role.displayName(), state, bar, Math.max(0, hp), maxHp);
+                "%s♛ %s%s%s\n%s\n<white>%.0f / %.0f</white>",
+                team.miniMessageTag(), role.displayName(), state, extra, bar, Math.max(0, hp), maxHp);
         hpDisplay.text(MM.deserialize(text));
     }
 

@@ -130,6 +130,12 @@ public final class CardEditGui {
 
         if (f.yamlPath().startsWith("internal-units.")) {
             registry.updateYamlValue(plugin, f.yamlPath(), stored);
+        } else if (f.yamlPath().startsWith("trait:")) {
+            // 格式: trait:<section>:<traitType>:<fieldKey>
+            String[] parts = f.yamlPath().split(":", 4);
+            if (parts.length == 4) {
+                registry.updateTraitValue(plugin, holder.cardId(), parts[1], parts[2], parts[3], stored);
+            }
         } else {
             registry.updateCardValue(plugin, holder.cardId(), f.yamlPath(), stored);
         }
@@ -161,6 +167,28 @@ public final class CardEditGui {
             list.add(new EditableField("攻击间隔(s)", Material.REPEATER, "building.attack-interval", b.attackIntervalSec(), 0.1, 0.0, 10.0, false));
             list.add(new EditableField("射程(格)", Material.BOW, "building.range", b.range(), 0.2, 0.0, 32.0, false));
             list.add(new EditableField("溅射半径", Material.TNT, "building.splash-radius", b.splashRadius(), 0.2, 0.0, 6.0, false));
+            var spawner = b.findTrait("SPAWNER");
+            if (spawner != null) {
+                list.add(new EditableField("产兵数量", Material.EGG, "trait:building:SPAWNER:count",
+                        spawner.integer("count", 1), 1, 1, 12, true));
+                list.add(new EditableField("产兵间隔(s)", Material.HOPPER, "trait:building:SPAWNER:interval",
+                        spawner.dbl("interval", 5.0), 0.5, 1.0, 30.0, false));
+                String uid = spawner.str("unit-id", null);
+                var su = registry.internalUnit(uid);
+                if (su != null) {
+                    String prefix = "internal-units." + uid + ".";
+                    list.add(new EditableField("召唤物生命", Material.GOLDEN_APPLE, prefix + "hp", su.hp(), 20, 10, 10000, true));
+                    list.add(new EditableField("召唤物伤害", Material.NETHERITE_SWORD, prefix + "damage", su.damage(), 10, 0, 2000, true));
+                    list.add(new EditableField("召唤物攻速(s)", Material.REPEATER, prefix + "attack-interval", su.attackIntervalSec(), 0.1, 0.2, 10.0, false));
+                    list.add(new EditableField("召唤物移速", Material.FEATHER, prefix + "move-speed", su.moveSpeed(), 0.1, 0.5, 8.0, false));
+                    list.add(new EditableField("召唤物缩放", Material.SLIME_BALL, prefix + "scale", su.scale(), 0.05, 0.3, 3.0, false));
+                }
+            }
+            var death = b.findTrait("DEATH_EFFECT");
+            if (death != null && death.str("unit-id", null) != null) {
+                list.add(new EditableField("亡语产兵数", Material.BONE, "trait:building:DEATH_EFFECT:count",
+                        death.integer("count", 1), 1, 0, 12, true));
+            }
         } else if (c.category() == CardCategory.SPELL && c.spell() != null) {
             var s = c.spell();
             list.add(new EditableField("单位伤害", Material.IRON_SWORD, "spell.damage", s.damage(), 20, 0, 5000, true));

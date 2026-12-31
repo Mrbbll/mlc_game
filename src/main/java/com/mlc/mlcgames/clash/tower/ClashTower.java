@@ -119,24 +119,41 @@ public final class ClashTower {
         if (unitId != null) recentAttackers.add(unitId);
     }
 
+    private String statusBadge() {
+        if (freezeTicks > 0) return "<aqua>[冰冻中]</aqua>";
+        if (stunTicks > 0) return "<yellow>[眩晕中]</yellow>";
+        if (rageTicks > 0) return "<light_purple>[狂暴]</light_purple>";
+        return "";
+    }
+
+    private void refreshHpDisplay() {
+        visual.updateHpDisplay(team, spec.role(), hp, maxHp, awake, destroyed, statusBadge());
+    }
+
     public void applyStun(int ticks) {
+        boolean was = stunTicks > 0;
         if (ticks > stunTicks) stunTicks = ticks;
+        if (!was && stunTicks > 0) refreshHpDisplay();
     }
 
     public void applyFreeze(int ticks) {
+        boolean was = freezeTicks > 0;
         if (ticks > freezeTicks) freezeTicks = ticks;
+        if (!was && freezeTicks > 0) refreshHpDisplay();
     }
 
     public void applyRage(int ticks, double boost) {
+        boolean was = rageTicks > 0;
         if (ticks > rageTicks) rageTicks = ticks;
         if (boost > rageBoost) rageBoost = boost;
+        if (!was && rageTicks > 0) refreshHpDisplay();
     }
 
     public void wakeUp() {
         if (awake || destroyed) return;
         awake = true;
         garrison.onKingWakeUp();
-        visual.updateHpDisplay(team, spec.role(), hp, maxHp, awake, destroyed);
+        refreshHpDisplay();
     }
 
     /** 受到伤害，返回是否刚刚被摧毁。 */
@@ -152,7 +169,7 @@ public final class ClashTower {
             visual.collapseToRuins(world, origin, spec.structureBounds(), spec.id().hashCode() * 31L + 17L);
             return true;
         }
-        visual.updateHpDisplay(team, spec.role(), hp, maxHp, awake, false);
+        refreshHpDisplay();
         return false;
     }
 
@@ -172,15 +189,25 @@ public final class ClashTower {
                      java.util.Collection<org.bukkit.entity.Player> viewers,
                      java.util.function.Consumer<ClashUnit> onUnitKilled) {
         if (destroyed) return;
-        if (stunTicks > 0) stunTicks--;
+        boolean stateChanged = false;
+        if (stunTicks > 0) {
+            stunTicks--;
+            if (stunTicks == 0) stateChanged = true;
+        }
         if (freezeTicks > 0) {
             freezeTicks--;
+            if (freezeTicks == 0) stateChanged = true;
+            if (stateChanged) refreshHpDisplay();
             return;
         }
         if (rageTicks > 0) {
             rageTicks--;
-            if (rageTicks == 0) rageBoost = 0.0;
+            if (rageTicks == 0) {
+                rageBoost = 0.0;
+                stateChanged = true;
+            }
         }
+        if (stateChanged) refreshHpDisplay();
         if (!awake || stunTicks > 0) return;
 
         cooldownTicks -= (rageTicks > 0) ? (int) Math.round(1.0 + rageBoost) : 1;

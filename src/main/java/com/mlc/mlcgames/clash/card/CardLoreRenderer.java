@@ -112,6 +112,14 @@ public final class CardLoreRenderer {
         }
         lore.add(line("<gray>射程: <white>" + rangeStr + "</white></gray>"));
         lore.add(line(String.format(Locale.ROOT, "<gray>移速: <white>%.1f 格/秒</white></gray>", u.moveSpeed())));
+        TraitSpec charge = u.traits().stream().filter(t -> "CHARGE_DASH".equalsIgnoreCase(t.type())).findFirst().orElse(null);
+        if (charge != null) {
+            lore.add(line(String.format(Locale.ROOT,
+                    "<gold>冲锋: 蓄力 %.1fs → 移速×%.2f / 首击×%.1f</gold>",
+                    charge.dbl("charge-seconds", 1.8),
+                    charge.dbl("speed-multiplier", 1.85),
+                    charge.dbl("damage-multiplier", 2.0))));
+        }
     }
 
     private void appendBuildingLore(List<Component> lore, BuildingSpec b) {
@@ -136,6 +144,10 @@ public final class CardLoreRenderer {
                     b.damage(), b.attackIntervalSec(), dps)));
             lore.add(line(String.format(Locale.ROOT, "<gray>射程: <white>%.1f 格</white> / <yellow>%s</yellow></gray>", b.range(), b.target().label())));
         }
+        TraitSpec minRange = b.findTrait("MIN_RANGE");
+        if (minRange != null && minRange.dbl("min", 0) > 0) {
+            lore.add(line(String.format(Locale.ROOT, "<yellow>近身盲区: %.1f 格内不攻击</yellow>", minRange.dbl("min", 3.5))));
+        }
         if (spawner != null) {
             lore.add(line(String.format(Locale.ROOT,
                     "<gray>产兵: <white>每 %.1fs 召唤 %d 只</white></gray>",
@@ -158,10 +170,16 @@ public final class CardLoreRenderer {
             lore.add(line(String.format(Locale.ROOT, "<gray>作用范围: <white>半径 %.1f 格</white></gray>", s.radius())));
         }
         if (s.summonCount() > 0 && s.summonUnitId() != null) {
-            double gap = s.durationSeconds() / Math.max(1, s.summonCount());
-            lore.add(line(String.format(Locale.ROOT,
-                    "<gray>持续召唤: <white>共 %d 只</white> <dark_gray>(约 %.2fs/只，全场可放)</dark_gray></gray>",
-                    s.summonCount(), gap)));
+            if (s.durationSeconds() > 0.01) {
+                double gap = s.durationSeconds() / Math.max(1, s.summonCount());
+                lore.add(line(String.format(Locale.ROOT,
+                        "<gray>持续召唤: <white>共 %d 只</white> <dark_gray>(约 %.2fs/只，全场可放)</dark_gray></gray>",
+                        s.summonCount(), gap)));
+            } else {
+                lore.add(line(String.format(Locale.ROOT,
+                        "<gray>落地召唤: <white>%d 只</white> <dark_gray>(全场可放)</dark_gray></gray>",
+                        s.summonCount())));
+            }
         }
         if (s.durationSeconds() > 0 && s.damage() > 0) {
             double perSec = s.damage() / s.durationSeconds();

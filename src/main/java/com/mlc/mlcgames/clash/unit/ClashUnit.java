@@ -206,6 +206,7 @@ public final class ClashUnit {
     }
 
     /** 保留乘客（骑手与头顶 TextDisplay 血条）的安全传送；若血条意外脱落则自动重新挂载。 */
+    @SuppressWarnings("removal") // Paper 26.3 尚无替代标志，保留 RETAIN_PASSENGERS 以防骑手/血条脱落
     public void teleportTo(Location next) {
         if (mount == null || !mount.isValid()) return;
         mount.teleport(next, io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);

@@ -73,6 +73,7 @@ public final class SpellExecutor {
                     final int waveIdx = w;
                     long t = delay + (long) w * s.waveGapTicks();
                     plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                        if (!hooks.isMatchActive()) return;
                         if (s.waves() > 1 && s.visualItem() == null) {
                             spawnArrowRainImpact(world, target, s.radius());
                         }
@@ -85,13 +86,14 @@ public final class SpellExecutor {
                             world.playSound(target, Sound.BLOCK_WOOD_BREAK, 1.1f, 0.85f);
                         }
                         applyCircleWave(ownerUuid, team, s, target, unitDmgPerWave, towerDmgPerWave);
-                        // 村民飞桶等落地召唤单位（仅首波触发一次）
+                        // 村民飞桶等落地召唤单位（仅首波触发一次，自动避开主塔/建筑内部防卡住）
                         if (waveIdx == 0 && s.summonCount() > 0 && s.summonUnitId() != null && !s.summonUnitId().isBlank()) {
                             UnitSpec unitSpec = cardRegistry.internalUnit(s.summonUnitId());
                             if (unitSpec != null) {
                                 for (int i = 0; i < s.summonCount(); i++) {
                                     double ang = (2.0 * Math.PI * i) / s.summonCount();
-                                    Location sp = target.clone().add(Math.cos(ang) * 0.9, 0.0, Math.sin(ang) * 0.9);
+                                    Location raw = target.clone().add(Math.cos(ang) * 0.9, 0.0, Math.sin(ang) * 0.9);
+                                    Location sp = safeSummonLocation(raw, target.getY());
                                     hooks.spawnUnitFromSpec(ownerUuid, team, s.summonUnitId(), unitSpec, sp, 0);
                                 }
                             }
@@ -157,6 +159,7 @@ public final class SpellExecutor {
         double backZ = team == TeamSide.RED ? -6.0 : 6.0;
         long pre = Math.max(1L, flightTicks - 6L);
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (!hooks.isMatchActive()) return;
             var rnd = ThreadLocalRandom.current();
             for (int i = 0; i < 18; i++) {
                 double ang = rnd.nextDouble() * Math.PI * 2;
@@ -373,7 +376,76 @@ public final class SpellExecutor {
         registry.addSpellEffect(slide[0]);
     }
 
-    /** 持续法术区（含伤害/减速/牵引/狂暴光环 + 骷髅海法术破土召唤）。 */
+    private boolean isInsideStructure(double x, double z, double pad) {
+        for (BuildingInstance b : registry.allBuildings()) {
+            if (!b.isAlive()) continue;
+            if (Math.hypot(x - b.location().getX(), z - b.location().getZ()) < b.radius() + pad) return true;
+        }
+        for (ClashTower t : hooks.towers()) {
+            if (t.isDestroyed()) continue;
+            var hb = t.worldHitbox();
+            if (x > hb.getMinX() - pad && x < hb.getMaxX() + pad
+                    && z > hb.getMinZ() - pad && z < hb.getMaxZ() + pad) return true;
+        }
+        return false;
+    }
+
+    /** 将法术召唤落点（村民飞桶/墓园）安全推出主塔与部署建筑外缘，并贴合周围地面高度。 */
+    private Location safeSummonLocation(Location raw, double fallbackY) {
+        World world = raw.getWorld();
+        double x = raw.getX();
+        double z = raw.getZ();
+        double pad = 0.55;
+        for (BuildingInstance b : registry.allBuildings()) {
+            if (!b.isAlive()) continue;
+            double bx = b.location().getX();
+            double bz = b.location().getZ();
+            double minR = b.radius() + pad;
+            double ox = x - bx, oz = z - bz;
+            double dist = Math.hypot(ox, oz);
+            if (dist < minR) {
+                if (dist < 1e-4) {
+                    double ang = ThreadLocalRandom.current().nextDouble() * Math.PI * 2;
+                    x = bx + Math.cos(ang) * minR;
+                    z = bz + Math.sin(ang) * minR;
+                } else {
+                    x = bx + (ox / dist) * minR;
+                    z = bz + (oz / dist) * minR;
+                }
+            }
+        }
+        for (ClashTower t : hooks.towers()) {
+            if (t.isDestroyed()) continue;
+            var hb = t.worldHitbox();
+            double minX = hb.getMinX() - pad, maxX = hb.getMaxX() + pad;
+            double minZ = hb.getMinZ() - pad, maxZ = hb.getMaxZ() + pad;
+            if (x > minX && x < maxX && z > minZ && z < maxZ) {
+                double dL = x - minX, dR = maxX - x, dB = z - minZ, dF = maxZ - z;
+                double m = Math.min(Math.min(dL, dR), Math.min(dB, dF));
+                if (m == dL) x = minX;
+                else if (m == dR) x = maxX;
+                else if (m == dB) z = minZ;
+                else z = maxZ;
+            }
+        }
+        double y = fallbackY;
+        if (world != null) {
+            int bx = (int) Math.floor(x);
+            int bz = (int) Math.floor(z);
+            int startY = (int) Math.floor(fallbackY + 0.75);
+            for (int dy = 0; dy <= 16; dy++) {
+                var block = world.getBlockAt(bx, startY - dy, bz);
+                var type = block.getType();
+                if (type.isAir() || block.isPassable() || type == Material.POINTED_DRIPSTONE) continue;
+                var box = block.getBoundingBox();
+                y = box.getHeight() > 0.05 ? box.getMaxY() : block.getY() + 1.0;
+                break;
+            }
+        }
+        return new Location(world, x, y, z);
+    }
+
+    /** 持续法术区（含伤害/减速/牵引/狂暴光环 + 骷髅墓园法术破土召唤）。 */
     private void launchZoneDot(UUID ownerUuid, TeamSide team, SpellSpec s, Location center) {
         int totalTicks = Math.max(1, (int) Math.round(s.durationSeconds() * 20.0));
         int pulseCount = Math.max(1, s.ticks());
@@ -426,9 +498,23 @@ public final class SpellExecutor {
                     UnitSpec unitSpec = cardRegistry.internalUnit(s.summonUnitId());
                     if (unitSpec != null) {
                         var rnd = ThreadLocalRandom.current();
-                        double ang = rnd.nextDouble() * Math.PI * 2;
-                        double rad = Math.sqrt(rnd.nextDouble()) * Math.max(0.5, s.radius() - 0.5);
-                        Location spawnLoc = center.clone().add(Math.cos(ang) * rad, 0.0, Math.sin(ang) * rad);
+                        Location spawnLoc = null;
+                        // 优先采样塔/建筑之外的合法地面点，最多尝试 6 次；全部重叠时强制推至最近外缘
+                        for (int attempt = 0; attempt < 6; attempt++) {
+                            double ang = rnd.nextDouble() * Math.PI * 2;
+                            double rad = Math.sqrt(rnd.nextDouble()) * Math.max(0.5, s.radius() - 0.5);
+                            Location candidate = center.clone().add(Math.cos(ang) * rad, 0.0, Math.sin(ang) * rad);
+                            if (!isInsideStructure(candidate.getX(), candidate.getZ(), 0.45)) {
+                                spawnLoc = safeSummonLocation(candidate, center.getY());
+                                break;
+                            }
+                        }
+                        if (spawnLoc == null) {
+                            double ang = rnd.nextDouble() * Math.PI * 2;
+                            double rad = Math.sqrt(rnd.nextDouble()) * Math.max(0.5, s.radius() - 0.5);
+                            spawnLoc = safeSummonLocation(
+                                    center.clone().add(Math.cos(ang) * rad, 0.0, Math.sin(ang) * rad), center.getY());
+                        }
                         center.getWorld().spawnParticle(Particle.SOUL, spawnLoc.clone().add(0, 0.4, 0), 6, 0.2, 0.3, 0.2, 0.02);
                         center.getWorld().playSound(spawnLoc, s.sound(), 0.5f, 1.0f + rnd.nextFloat() * 0.2f);
                         hooks.spawnUnitFromSpec(ownerUuid, team, s.summonUnitId(), unitSpec, spawnLoc, 0);

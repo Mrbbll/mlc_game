@@ -99,6 +99,41 @@ public final class CardRegistry {
         loadFromYaml(yml, null);
     }
 
+    /** 实时修改卡牌 traits 列表中指定 type 的某个字段（例如造兵建筑 SPAWNER 的 count / interval），持久化并热重载。 */
+    @SuppressWarnings("unchecked")
+    public synchronized void updateTraitValue(JavaPlugin plugin, String cardId, String sectionKey,
+                                              String traitType, String fieldKey, Object value) {
+        File target = new File(plugin.getDataFolder(), "clash/cards.yml");
+        if (!target.exists()) {
+            plugin.saveResource("clash/cards.yml", false);
+        }
+        YamlConfiguration yml = YamlConfiguration.loadConfiguration(target);
+        String listPath = "cards." + cardId + "." + sectionKey + ".traits";
+        List<Map<?, ?>> rawList = yml.getMapList(listPath);
+        List<Map<String, Object>> updated = new ArrayList<>();
+        boolean found = false;
+        for (Map<?, ?> raw : rawList) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> e : raw.entrySet()) {
+                copy.put(String.valueOf(e.getKey()), e.getValue());
+            }
+            if (!found && traitType.equalsIgnoreCase(String.valueOf(copy.get("type")))) {
+                copy.put(fieldKey, value);
+                found = true;
+            }
+            updated.add(copy);
+        }
+        if (!found) return;
+        yml.set(listPath, updated);
+        try {
+            yml.save(target);
+        } catch (java.io.IOException e) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "[Clash] 保存卡牌 trait 数值失败: " + cardId, e);
+            return;
+        }
+        loadFromYaml(yml, null);
+    }
+
     public void loadFromResource(InputStream stream, Logger logger) {
         YamlConfiguration yml = YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
         loadFromYaml(yml, logger);

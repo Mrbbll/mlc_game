@@ -43,6 +43,11 @@ public final class CastInputListener implements Listener {
         } else if (item.getType() == Material.MAP) {
             event.setCancelled(true);
             MapVoteGui.open(player, arena);
+        } else if (item.getType() == Material.WHITE_BANNER
+                || item.getType() == Material.RED_BANNER
+                || item.getType() == Material.BLUE_BANNER) {
+            event.setCancelled(true);
+            com.mlc.mlcgames.clash.ui.TeamSelectGui.open(player, arena);
         }
     }
 }

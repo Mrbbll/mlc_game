@@ -40,6 +40,7 @@ public final class ClashUnitGoal {
         void spawnUnitFromSpec(UUID ownerUuid, TeamSide team, String cardId, UnitSpec spec, Location loc, int lifetimeTicks);
         Collection<ClashTower> towers();
         boolean isPlayerActive(UUID uuid);
+        default boolean isMatchActive() { return true; }
         default void onUnitKilled(ClashUnit unit) {}
         default void onBuildingDestroyed(BuildingInstance building) {}
     }
@@ -296,7 +297,17 @@ public final class ClashUnitGoal {
         if (len < 0.05) return;
         delta.multiply(Math.min(len, speedPerTick) / len);
 
-        double groundY = resolveGroundY(cur.getWorld(), cur.getX() + delta.getX(), cur.getZ() + delta.getZ(), cur.getY());
+        double nextX = cur.getX() + delta.getX();
+        double nextZ = cur.getZ() + delta.getZ();
+
+        // 地面单位轻量级建筑/主塔 XZ 避让推开与切向绕行（防止穿模与卡死，不影响空中单位和攻击距离）
+        if (!unit.isAir()) {
+            double[] adjusted = avoidStructuresXZ(unit, nextX, nextZ, delta.getX(), delta.getZ(), waypoint);
+            nextX = adjusted[0];
+            nextZ = adjusted[1];
+        }
+
+        double groundY = resolveGroundY(cur.getWorld(), nextX, nextZ, cur.getY());
         double targetY = unit.isAir() ? groundY + 3.2 : groundY;
         double nextY;
         if (unit.isAir()) {
@@ -307,10 +318,90 @@ public final class ClashUnitGoal {
             double maxStepY = 0.25;
             nextY = cur.getY() + Math.clamp(dy, -maxStepY, maxStepY);
         }
-        Location next = new Location(cur.getWorld(), cur.getX() + delta.getX(), nextY, cur.getZ() + delta.getZ());
+        Location next = new Location(cur.getWorld(), nextX, nextY, nextZ);
         faceLocation(next, waypoint);
         unit.teleportTo(next);
         registry.updateUnitPosition(unit);
+    }
+
+    /** 地面单位绕开部署建筑圆形底座与主防御塔包围盒，若在内部（如法术落点偏心）则平滑推向最近外缘。 */
+    private double[] avoidStructuresXZ(ClashUnit unit, double px, double pz, double dx, double dz, Location waypoint) {
+        double pad = 0.25;
+        double speed = Math.hypot(dx, dz);
+
+        // 1. 部署建筑圆形避让
+        for (BuildingInstance b : registry.allBuildings()) {
+            if (!b.isAlive()) continue;
+            double bx = b.location().getX();
+            double bz = b.location().getZ();
+            double minR = b.radius() + pad;
+            double ox = px - bx;
+            double oz = pz - bz;
+            double dist = Math.hypot(ox, oz);
+            if (dist < minR) {
+                double nx, nz;
+                if (dist < 1e-4) {
+                    double ang = (unit.id().hashCode() & 0xFF) * (Math.PI * 2.0 / 256.0);
+                    nx = Math.cos(ang);
+                    nz = Math.sin(ang);
+                } else {
+                    nx = ox / dist;
+                    nz = oz / dist;
+                }
+                px = bx + nx * minR;
+                pz = bz + nz * minR;
+
+                // 若当前目标不是该建筑且移动方向正顶着中心，添加顺滑切向滑动绕行
+                if (unit.targetBuilding() != b && speed > 1e-4) {
+                    double dot = (dx * nx + dz * nz) / speed;
+                    if (dot < -0.15) {
+                        double tx = -nz, tz = nx;
+                        double toWx = waypoint.getX() - px;
+                        double toWz = waypoint.getZ() - pz;
+                        if (toWx * tx + toWz * tz < 0) {
+                            tx = -tx;
+                            tz = -tz;
+                        }
+                        px += tx * speed * 0.85;
+                        pz += tz * speed * 0.85;
+                    }
+                }
+            }
+        }
+
+        // 2. 存活主防御塔包围盒避让
+        for (ClashTower t : hooks.towers()) {
+            if (t.isDestroyed()) continue;
+            var hb = t.worldHitbox();
+            double minX = hb.getMinX() - pad;
+            double maxX = hb.getMaxX() + pad;
+            double minZ = hb.getMinZ() - pad;
+            double maxZ = hb.getMaxZ() + pad;
+            if (px > minX && px < maxX && pz > minZ && pz < maxZ) {
+                double dLeft = px - minX;
+                double dRight = maxX - px;
+                double dBack = pz - minZ;
+                double dFront = maxZ - pz;
+                double minEdge = Math.min(Math.min(dLeft, dRight), Math.min(dBack, dFront));
+                boolean slideX = false;
+                if (minEdge == dLeft) { px = minX; slideX = false; }
+                else if (minEdge == dRight) { px = maxX; slideX = false; }
+                else if (minEdge == dBack) { pz = minZ; slideX = true; }
+                else { pz = maxZ; slideX = true; }
+
+                // 若目标不是该塔，沿最近侧边朝目的地方向切向绕行，避免顶死塔墙
+                if (unit.targetTower() != t && speed > 1e-4) {
+                    if (slideX) {
+                        double dirX = waypoint.getX() >= px ? 1.0 : -1.0;
+                        px += dirX * speed * 0.85;
+                    } else {
+                        double dirZ = waypoint.getZ() >= pz ? 1.0 : -1.0;
+                        pz += dirZ * speed * 0.85;
+                    }
+                }
+            }
+        }
+        return new double[]{px, pz};
     }
 
     /** 探测目标 XZ 下方真实可站立顶面高度（跳过滴水石锥等装饰方块，收紧上探阈值避免吸附桥栏杆半砖）。 */
@@ -934,7 +1025,7 @@ public final class ClashUnitGoal {
         if (world == null) return;
         world.playSound(from, Sound.ENTITY_GENERIC_EXPLODE, 0.65f, 0.55f);
         double dist = Math.max(1.0, from.distance(to));
-        int flightTicks = Math.max(10, Math.min(28, (int) Math.ceil(dist / 0.5)));
+        int flightTicks = Math.max(10, Math.min(64, (int) Math.ceil(dist / 0.5)));
         var display = world.spawn(from, org.bukkit.entity.ItemDisplay.class, d -> {
             d.setItemStack(new org.bukkit.inventory.ItemStack(org.bukkit.Material.COAL_BLOCK));
             d.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
@@ -1017,6 +1108,7 @@ public final class ClashUnitGoal {
         TeamSide team = b.team();
         if (delaySec > 0) {
             plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                if (!hooks.isMatchActive()) return;
                 World w = center.getWorld();
                 if (w == null) return;
                 w.spawnParticle(Particle.EXPLOSION_EMITTER, center.clone().add(0, 0.6, 0), 1, 0.2, 0.2, 0.2, 0);

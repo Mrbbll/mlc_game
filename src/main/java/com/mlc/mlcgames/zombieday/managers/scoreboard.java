@@ -20,19 +20,14 @@ public class scoreboard {
 
 
     public static void showsidebar(Player player){
-        setLine(scoreboard, 1,miniMessage.deserialize("<b><#02a82e>ZOMBIE DAY"));
-        setLine(scoreboard, 2,miniMessage.deserialize("<b>难度："+ Zombiedaygame.difficulty.withcolor()));
-        setLine(scoreboard, 3,miniMessage.deserialize("轮数："+ Zombiedaygame.turn));
-        setLine(scoreboard, 4,miniMessage.deserialize(getplayerheadicon()));
-        setLine(scoreboard, 5,miniMessage.deserialize("剩余僵尸数："+ Zombiedaygame.zombiecount));
-        setLine(scoreboard, 6,miniMessage.deserialize("time："+ Zombiedaygame.countdown));
-        setLine(scoreboard, 7,miniMessage.deserialize("使用下蹲加切换副手打开垃圾桶"));
-        setLine(scoreboard, 8,null);
-        setLine(scoreboard, 9,null);
-        objective.setDisplaySlot(DisplaySlot.SIDEBAR);
+        renderSidebar();
     }
 
     public static void updatesidebar(Player player){
+        renderSidebar();
+    }
+
+    public static void renderSidebar(){
         setLine(scoreboard, 1,miniMessage.deserialize("<b><#02a82e>ZOMBIE DAY"));
         setLine(scoreboard, 2,miniMessage.deserialize("<b>难度："+ Zombiedaygame.difficulty.withcolor()));
         setLine(scoreboard, 3,miniMessage.deserialize("轮数："+ Zombiedaygame.turn));

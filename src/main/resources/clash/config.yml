@@ -12,7 +12,8 @@ matchmaking:
   countdown-seconds: 30
   lock-map-at-seconds: 5
   ending-seconds: 10
-  vote-choices: 3
+  # 0 表示展示全部已启用地图（支持分页）；>0 表示按权重随机抽取指定数量
+  vote-choices: 0
 
 phases:
   normal-seconds: 120

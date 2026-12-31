@@ -45,7 +45,9 @@ public final class VirtualPreviewService {
         SPELL_AOE,
         SPELL_LINE,
         BUILDING_FOOTPRINT,
-        TEAMMATE_PREVIEW
+        TEAMMATE_PREVIEW,
+        RANGE_RING,
+        BLIND_RING
     }
 
     /* MC 1.20.5+ / 26.3 ItemDisplay 元数据索引 */
@@ -108,6 +110,8 @@ public final class VirtualPreviewService {
         putModel(baseType, IndicatorKind.SPELL_LINE, yml.getString("models.spell-line", "mlcgames:clash/indicator/spell_line"));
         putModel(baseType, IndicatorKind.BUILDING_FOOTPRINT, yml.getString("models.building-footprint", "mlcgames:clash/indicator/building_footprint"));
         putModel(baseType, IndicatorKind.TEAMMATE_PREVIEW, yml.getString("models.teammate-preview", "mlcgames:clash/indicator/teammate_preview"));
+        putModel(baseType, IndicatorKind.RANGE_RING, yml.getString("models.range-ring", "mlcgames:clash/indicator/range_ring"));
+        putModel(baseType, IndicatorKind.BLIND_RING, yml.getString("models.blind-ring", "mlcgames:clash/indicator/blind_ring"));
     }
 
     private void putModel(ItemType baseType, IndicatorKind kind, String keyStr) {

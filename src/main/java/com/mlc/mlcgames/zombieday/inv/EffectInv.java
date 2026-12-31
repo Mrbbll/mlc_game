@@ -77,13 +77,16 @@ public class EffectInv {
             return;
         };
 
+        if (Zombiedaygame.players == null) {
+            return;
+        }
         if(item.equals(itemStack1)){
+            itemStack.setAmount(num - 64);
             for(Player player1: Zombiedaygame.players){
                 AttributeInstance attributeInstance = player1.getAttribute(Attribute.MAX_HEALTH);
                 if( attributeInstance!=null){
                     attributeInstance.setBaseValue(attributeInstance.getBaseValue() + 10);
                 }
-                itemStack.setAmount(0);
                 player1.sendMessage(miniMessage.deserialize(player.getName()+"<!i>开启了生命上限提升"));
             }
             ItemStack itemstack1_1 = itemStack1.clone();
@@ -94,62 +97,62 @@ public class EffectInv {
             inv.setItem(0,itemstack1_1);
 
         }else if(item.equals(itemStack2)){
+            itemStack.setAmount(num - 64);
             for(Player player1: Zombiedaygame.players){
                 AttributeInstance attributeInstance = player1.getAttribute(Attribute.MOVEMENT_SPEED);
                 if( attributeInstance!=null){
                     attributeInstance.setBaseValue(attributeInstance.getBaseValue() + 0.02);
-                    itemStack.setAmount(0);
                 }
                 player1.sendMessage(miniMessage.deserialize(player.getName()+"<!i>开启了速度提升"));
             }
             ItemStack itemstack2_1 = itemStack2.clone();
-            List<Component> lore = List.of(miniMessage.deserialize(player.getName()+"<!i>速度已提升"));
+            List<Component> lore = List.of(miniMessage.deserialize("<!i>速度已提升"));
             ItemMeta itemMeta = itemstack2_1.getItemMeta();
             itemMeta.lore(lore);
             itemstack2_1.setItemMeta(itemMeta);
             inv.setItem(2,itemstack2_1);
 
         }else if(item.equals(itemStack3)){
+            itemStack.setAmount(num - 64);
             for(Player player1: Zombiedaygame.players){
                 AttributeInstance attributeInstance = player1.getAttribute(Attribute.BLOCK_BREAK_SPEED);
                 if( attributeInstance!=null){
                     attributeInstance.setBaseValue(attributeInstance.getBaseValue() + 0.2);
-                    itemStack.setAmount(0);
                 }
                 player1.sendMessage(miniMessage.deserialize(player.getName()+"<!i>开启了挖掘速度提升"));
             }
             ItemStack itemstack3_1 = itemStack3.clone();
-            List<Component> lore = List.of(miniMessage.deserialize(player.getName()+"<!i>挖掘速度已提升"));
+            List<Component> lore = List.of(miniMessage.deserialize("<!i>挖掘速度已提升"));
             ItemMeta itemMeta = itemstack3_1.getItemMeta();
             itemMeta.lore(lore);
             itemstack3_1.setItemMeta(itemMeta);
             inv.setItem(4,itemstack3_1);
         }else if(item.equals(itemStack4)){
+            itemStack.setAmount(num - 64);
             for(Player player1: Zombiedaygame.players){
                 AttributeInstance attributeInstance = player1.getAttribute(Attribute.ARMOR);
                 if( attributeInstance!=null){
                     attributeInstance.setBaseValue(attributeInstance.getBaseValue() + 4);
-                    itemStack.setAmount(0);
                 }
                 player1.sendMessage(miniMessage.deserialize(player.getName()+"<!i>开启了护甲提升"));
             }
             ItemStack itemstack4_1 = itemStack4.clone();
-            List<Component> lore = List.of(miniMessage.deserialize(player.getName()+"<!i>护甲已提升"));
+            List<Component> lore = List.of(miniMessage.deserialize("<!i>护甲已提升"));
             ItemMeta itemMeta = itemstack4_1.getItemMeta();
             itemMeta.lore(lore);
             itemstack4_1.setItemMeta(itemMeta);
             inv.setItem(6,itemstack4_1);
         }else if(item.equals(itemStack5)){
+            itemStack.setAmount(num - 64);
             for(Player player1: Zombiedaygame.players){
                 AttributeInstance attributeInstance = player1.getAttribute(Attribute.ATTACK_KNOCKBACK);
                 if( attributeInstance!=null){
                     attributeInstance.setBaseValue(attributeInstance.getBaseValue() + 0.2);
-                    itemStack.setAmount(0);
                 }
                 player1.sendMessage(miniMessage.deserialize(player.getName()+"<!i>开启了击退提升"));
             }
             ItemStack itemstack5_1 = itemStack5.clone();
-            List<Component> lore = List.of(miniMessage.deserialize(player.getName()+"<!i>击退已提升"));
+            List<Component> lore = List.of(miniMessage.deserialize("<!i>击退已提升"));
             ItemMeta itemMeta = itemstack5_1.getItemMeta();
             itemMeta.lore(lore);
             itemstack5_1.setItemMeta(itemMeta);

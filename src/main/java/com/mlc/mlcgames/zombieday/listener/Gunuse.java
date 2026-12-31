@@ -29,6 +29,9 @@ public class Gunuse implements Listener {
     //枪使用事件
     @EventHandler
     public void onGunuse(PlayerInteractEvent event){
+        if(!Zombiedaygame.isstart){
+            return;
+        }
         Player player = event.getPlayer();
         if(!Teammanager.isPlayerInTeam(player,Teammanager.zombieday_team)){
 //            server.broadcast(Component.text("no in team"));
@@ -84,6 +87,9 @@ public class Gunuse implements Listener {
 
     //枪射击判断种类并处理
     private void Gunshotevent(Player player, @NotNull ItemStack item) {
+        if (!item.hasItemMeta() || item.getItemMeta() == null) {
+            return;
+        }
         switch (item.getItemMeta().getPersistentDataContainer().getOrDefault(Item.itemtype,PersistentDataType.STRING,"null")){
             case "handgun":
                 GunShot.lineGunshot(player,14);
@@ -104,6 +110,7 @@ public class Gunuse implements Listener {
             case "bazooka":
                 GunShot.lineexplodeshot(player,30.0,8.0);
                 GunShot.setcooldown(item,1000);
+                break;
             case "null":
                 break;
         }
@@ -113,6 +120,9 @@ public class Gunuse implements Listener {
     //枪切换事件
     @EventHandler
     public void onGunSwitch(PlayerItemHeldEvent event){
+        if(!Zombiedaygame.isstart){
+            return;
+        }
         Player player = event.getPlayer();
         if(!Teammanager.isPlayerInTeam(player,Teammanager.zombieday_team)){
             return;
@@ -177,19 +187,48 @@ public class Gunuse implements Listener {
         int consumebulletcount = Math.min(invbulletcount, needbulletcount);
         int newbulletcount = bulletcount+consumebulletcount;
         Gun.removeinvbullet(player,consumebulletcount,gun);
-        Gun.setRefillcooldown(gun);
+        long expectedCooldownEnd = Gun.setRefillcooldownAndGetEnd(gun);
+        int heldSlot = player.getInventory().getHeldItemSlot();
         player.sendActionBar(miniMessage.deserialize("<b><red>开始装弹"));
         player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS,100,0,true,false));
 
-        BukkitTask task = new BukkitRunnable(){
+        new BukkitRunnable(){
             @Override
             public void run() {
+                if (!Zombiedaygame.isstart || !player.isOnline() || player.isDead()
+                        || !Teammanager.isPlayerInTeam(player, Teammanager.zombieday_team)) {
+                    return;
+                }
                 player.removePotionEffect(PotionEffectType.SLOWNESS);
-                if(player.getInventory().getItemInMainHand().equals(gun)){
+                // 定位仍在玩家背包中且装弹时间戳匹配的同一把枪
+                ItemStack targetGun = null;
+                int targetSlot = -1;
+                ItemStack currentInSlot = player.getInventory().getItem(heldSlot);
+                if (currentInSlot != null && currentInSlot.getType() == Material.ECHO_SHARD
+                        && Gun.getRefillCooldownEnd(currentInSlot) == expectedCooldownEnd) {
+                    targetGun = currentInSlot;
+                    targetSlot = heldSlot;
+                } else {
+                    ItemStack[] contents = player.getInventory().getContents();
+                    for (int i = 0; i < contents.length; i++) {
+                        ItemStack stack = contents[i];
+                        if (stack != null && stack.getType() == Material.ECHO_SHARD
+                                && Gun.getRefillCooldownEnd(stack) == expectedCooldownEnd) {
+                            targetGun = stack;
+                            targetSlot = i;
+                            break;
+                        }
+                    }
+                }
+                if (targetGun == null) {
+                    return;
+                }
+                Gun.setbulletcount(targetGun, newbulletcount);
+                player.getInventory().setItem(targetSlot, targetGun);
+                if (player.getInventory().getHeldItemSlot() == targetSlot) {
                     player.setLevel(newbulletcount);
                 }
                 player.sendActionBar(miniMessage.deserialize("<b><green>装弹完毕"));
-                Gun.setbulletcount(gun,newbulletcount);
             }
         }.runTaskLater(instance,100);
     }

@@ -12,7 +12,19 @@ public final class MapSelector {
     private final List<MapTemplate> candidates = new ArrayList<>();
     private final Map<UUID, String> votes = new LinkedHashMap<>();
 
+    public List<MapTemplate> pickAllEnabled(MapRegistry registry) {
+        candidates.clear();
+        votes.clear();
+        List<MapTemplate> pool = new ArrayList<>(registry.enabledMaps());
+        pool.sort(java.util.Comparator.comparing(MapTemplate::id, String.CASE_INSENSITIVE_ORDER));
+        candidates.addAll(pool);
+        return List.copyOf(candidates);
+    }
+
     public List<MapTemplate> pickCandidates(MapRegistry registry, int playerCount, int maxChoices) {
+        if (maxChoices <= 0) {
+            return pickAllEnabled(registry);
+        }
         candidates.clear();
         votes.clear();
         List<MapTemplate> pool = new ArrayList<>(registry.enabledMapsFor(playerCount));

@@ -40,6 +40,7 @@ public final class BuildingInstance {
     private final Location location;
     private final List<BlockDisplay> displays = new ArrayList<>();
     private LivingEntity coreEntity;
+    private org.bukkit.entity.Interaction interactBox;
     private TextDisplay hpDisplay;
 
     private double hp;
@@ -114,6 +115,16 @@ public final class BuildingInstance {
                 this.coreEntity = living;
             }
         }
+        // 为所有有攻击范围的建筑（含无 core-entity 的迫击炮）挂载隐形 Interaction，方便右键查看射程圈
+        if (spec.range() > 0) {
+            interactBox = world.spawn(location, org.bukkit.entity.Interaction.class, box -> {
+                box.setInteractionWidth((float) Math.max(1.2, spec.radius() * 1.4));
+                box.setInteractionHeight((float) Math.max(1.8, spec.coreOffsetY() + 0.8));
+                box.setResponsive(false);
+                box.setPersistent(false);
+                box.setInvulnerable(true);
+            });
+        }
 
         Location textLoc = location.clone().add(0, spec.coreOffsetY() + 1.5, 0);
         hpDisplay = world.spawn(textLoc, TextDisplay.class, td -> {
@@ -139,9 +150,13 @@ public final class BuildingInstance {
     public String ownerName() { return ownerName; }
     public TeamSide team() { return team; }
     public String cardId() { return cardId; }
+    public String cardName() { return cardName; }
     public BuildingSpec spec() { return spec; }
     public Location location() { return location; }
     public LivingEntity coreEntity() { return coreEntity; }
+    public boolean ownsInteractEntity(org.bukkit.entity.Entity e) {
+        return e != null && (e.equals(coreEntity) || e.equals(interactBox));
+    }
     public boolean isAlive() { return alive; }
     public double hp() { return hp; }
     public double maxHp() { return maxHp; }
@@ -255,6 +270,8 @@ public final class BuildingInstance {
         displays.clear();
         if (coreEntity != null && coreEntity.isValid()) coreEntity.remove();
         coreEntity = null;
+        if (interactBox != null && interactBox.isValid()) interactBox.remove();
+        interactBox = null;
         if (hpDisplay != null && hpDisplay.isValid()) hpDisplay.remove();
         hpDisplay = null;
     }

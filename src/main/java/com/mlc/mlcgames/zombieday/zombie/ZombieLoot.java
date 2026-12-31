@@ -11,21 +11,22 @@ public class ZombieLoot {
     private static final Map<String, List<LootEntry>> lootTable = new HashMap<>();
 
     public static void init(){
+        int playerCount = Math.max(1, Zombiedaygame.players != null ? Zombiedaygame.players.size() : 1);
         ItemStack emerald = Item.emerald.clone();
-        emerald.setAmount(Zombiedaygame.players.size()/2+1);
+        emerald.setAmount(playerCount/2+1);
 
         addLoot(Zombietype.NORMAL.getType(),
             new LootEntry(emerald, 0.9),
-            new LootEntry(new ItemStack(Material.FEATHER, Zombiedaygame.players.size()*2), 0.3)
+            new LootEntry(new ItemStack(Material.FEATHER, playerCount*2), 0.3)
         );
 
         addLoot(Zombietype.FAST.getType(),
             new LootEntry(emerald, 0.9),
-            new LootEntry(new ItemStack(Material.FEATHER, Zombiedaygame.players.size()*6), 0.3)
+            new LootEntry(new ItemStack(Material.FEATHER, playerCount*6), 0.3)
         );
         addLoot(Zombietype.HIGHJUMP.getType(),
             new LootEntry(emerald, 0.9),
-            new LootEntry(new ItemStack(Material.FEATHER, Zombiedaygame.players.size()*6), 0.3)
+            new LootEntry(new ItemStack(Material.FEATHER, playerCount*6), 0.3)
         );
         addLoot(Zombietype.POLICE.getType(),
             new LootEntry(emerald, 0.9),

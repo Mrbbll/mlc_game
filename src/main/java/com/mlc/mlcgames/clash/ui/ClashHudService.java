@@ -64,16 +64,20 @@ public final class ClashHudService {
             Player p = cp.bukkit();
             if (p == null || !p.isOnline()) continue;
             Scoreboard sb = Bukkit.getScoreboardManager().getNewScoreboard();
-            // 同步注册红/蓝队到独立计分板，确保切换侧边栏后 Tab 列表仍显示阵营色
+            // 同步注册红/蓝/旁观队到独立计分板，确保切换侧边栏后 Tab 列表仍显示身份色
             var redTeam = sb.registerNewTeam("clash_red");
             redTeam.color(TeamSide.RED.textColor());
             redTeam.prefix(MM.deserialize("<red>[红] </red>"));
             var blueTeam = sb.registerNewTeam("clash_blue");
             blueTeam.color(TeamSide.BLUE.textColor());
             blueTeam.prefix(MM.deserialize("<blue>[蓝] </blue>"));
+            var specTeam = sb.registerNewTeam("clash_spectator");
+            specTeam.color(net.kyori.adventure.text.format.NamedTextColor.GRAY);
+            specTeam.prefix(MM.deserialize("<gray>[旁观] </gray>"));
             for (ClashPlayer member : players) {
                 if (member.team() == TeamSide.RED) redTeam.addEntry(member.name());
                 else if (member.team() == TeamSide.BLUE) blueTeam.addEntry(member.name());
+                else specTeam.addEntry(member.name());
             }
             Objective obj = sb.registerNewObjective("clash", Criteria.DUMMY,
                     MM.deserialize("<gold><bold>ClashMC</bold></gold>"));
@@ -81,8 +85,12 @@ public final class ClashHudService {
             List<String> lines = new ArrayList<>();
             lines.add("<gray>地图: <white>" + (map != null ? map.id() : "-") + "</white></gray>");
             lines.add("<gray>赛制: <red>" + redCount + "</red>v<blue>" + blueCount + "</blue></gray>");
-            double iv = intervalFn.apply(cp.team());
-            lines.add(String.format(Locale.ROOT, "<gray>回费: <aqua>%.2fs/费</aqua></gray>", iv));
+            if (cp.team() != null) {
+                double iv = intervalFn.apply(cp.team());
+                lines.add(String.format(Locale.ROOT, "<gray>回费: <aqua>%.2fs/费</aqua></gray>", iv));
+            } else {
+                lines.add("<gray>身份: <white>旁观模式</white></gray>");
+            }
             lines.add("<dark_gray>──────────</dark_gray>");
             for (ClashTower t : towers) {
                 int pct = (int) Math.round(t.hpRatio() * 100);

@@ -1,6 +1,14 @@
 time:
   # 效果持续时间
   effectduration: 10
+game:
+  # 最大波数（通关条件）
+  max_turns: 30
+zombie:
+  # 僵尸伤害倍率
+  damage_multiplier: 1.0
+  # 僵尸生命值倍率
+  health_multiplier: 1.0
 location:
   # 服务器大厅位置
   lobby: ''

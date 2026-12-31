@@ -36,6 +36,7 @@ public final class ClashTower {
     private double rangeOverride = -1.0;
     private double damageOverride = -1.0;
     private int baseIntervalOverride = -1;
+    private double baseHpOverride = -1.0;
     private int attackIntervalTicks;
     private int volleyTargets;
     private int cooldownTicks;
@@ -72,14 +73,22 @@ public final class ClashTower {
     }
 
     public void setStatOverrides(double range, double damage, int baseIntervalTicks, int maxTeamSize) {
+        setStatOverrides(range, damage, baseIntervalTicks, -1.0, maxTeamSize);
+    }
+
+    public void setStatOverrides(double range, double damage, int baseIntervalTicks, double baseHp, int maxTeamSize) {
         this.rangeOverride = range;
         this.damageOverride = damage;
         this.baseIntervalOverride = baseIntervalTicks;
+        this.baseHpOverride = baseHp;
         applyScaling(maxTeamSize, false);
     }
 
     public void applyScaling(int maxTeamSize, boolean resetHp) {
-        double newMax = DynamicScalingPolicy.towerMaxHp(spec.role(), maxTeamSize);
+        double baseHp = baseHpOverride > 0
+                ? baseHpOverride
+                : (spec.role() == TowerRole.KING ? DynamicScalingPolicy.KING_BASE_HP : DynamicScalingPolicy.PRINCESS_BASE_HP);
+        double newMax = Math.round(baseHp * DynamicScalingPolicy.towerHpMultiplier(maxTeamSize));
         if (resetHp) {
             this.maxHp = newMax;
             this.hp = newMax;
@@ -111,6 +120,10 @@ public final class ClashTower {
     public Location centerLocation() { return spec.hitbox().center().toWorld(world, origin); }
     public double hp() { return hp; }
     public double maxHp() { return maxHp; }
+    public double range() { return range; }
+    public boolean ownsGarrison(org.bukkit.entity.Entity e) {
+        return e != null && e.equals(garrison.entity());
+    }
     public double hpRatio() { return maxHp > 0 ? Math.clamp(hp / maxHp, 0.0, 1.0) : 0.0; }
     public boolean isAwake() { return awake; }
     public boolean isDestroyed() { return destroyed; }

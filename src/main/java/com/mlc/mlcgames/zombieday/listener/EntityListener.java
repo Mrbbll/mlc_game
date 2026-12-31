@@ -38,11 +38,13 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 import static com.mlc.mlcgames.Mlcgames.*;
 import static com.mlc.mlcgames.zombieday.zombie.Spwaner.zombie_type;
 
 public class EntityListener implements Listener {
+    public static final NamespacedKey REVIVE_TARGET_KEY = new NamespacedKey(instance, "revive_player");
     @EventHandler
     public static void onblockbreak(BlockBreakEvent event){
         if(!Zombiedaygame.isstart){
@@ -75,6 +77,19 @@ public class EntityListener implements Listener {
             return;
         };
         player.setGameMode(GameMode.SPECTATOR);
+        server.broadcast(miniMessage.deserialize("<b><#ff0033>"+player.getName()+"死亡......"));
+
+        boolean isplayeralldie = true;
+        for(Player p:Zombiedaygame.players){
+            if(p.getGameMode().equals(GameMode.ADVENTURE)){
+                isplayeralldie = false;
+                break;
+            }
+        }
+        if(isplayeralldie){
+            End.end();
+            return;
+        }
 
         World world = player.getWorld();
         Location location = player.getLocation();
@@ -88,20 +103,9 @@ public class EntityListener implements Listener {
         zombie.getEquipment().setItemInMainHand(player.getInventory().getItemInMainHand());
         zombie.getEquipment().setItemInOffHand(player.getInventory().getItemInOffHand());
         zombie.customName(miniMessage.deserialize(player.getName()));
+        zombie.getPersistentDataContainer().set(REVIVE_TARGET_KEY, PersistentDataType.STRING, player.getUniqueId().toString());
         zombie.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING,9999,1,true,false));
-        server.broadcast(miniMessage.deserialize("<b><#ff0033>"+player.getName()+"死亡......"));
         new saveListener(player, zombie);
-
-        boolean isplayeralldie = true;
-        for(Player p:Zombiedaygame.players){
-            if(p.getGameMode().equals(GameMode.ADVENTURE)){
-                isplayeralldie = false;
-                break;
-            }
-        }
-        if(isplayeralldie){
-            End.end();
-        }
 
     }
 
@@ -112,8 +116,12 @@ public class EntityListener implements Listener {
         }
         if(!Teammanager.isPlayerInTeam(event.getPlayer(),Teammanager.zombieday_team)){
             return;
-        };
+        }
         if(event.getRightClicked() instanceof Zombie zombie){
+            PersistentDataContainer pdc = zombie.getPersistentDataContainer();
+            if (!pdc.has(REVIVE_TARGET_KEY, PersistentDataType.STRING)) {
+                return;
+            }
             ItemStack itemStack = event.getPlayer().getInventory().getItemInMainHand();
             if(itemStack.getType().equals(Material.GOLDEN_APPLE)){
                 itemStack.setAmount(itemStack.getAmount()-1);
@@ -123,30 +131,41 @@ public class EntityListener implements Listener {
         }
     }
 
-    private static void saveplayer(Entity entity,Player saver) {
-        String name = entity.getName();
-        Player player = Bukkit.getPlayer(name);
-        entity.setInvulnerable(true);
-        Zombie zombie = (Zombie) entity;
+    private static void saveplayer(Zombie zombie,Player saver) {
+        String uuidStr = zombie.getPersistentDataContainer().get(REVIVE_TARGET_KEY, PersistentDataType.STRING);
+        if (uuidStr == null) {
+            return;
+        }
+        Player player;
+        try {
+            player = Bukkit.getPlayer(UUID.fromString(uuidStr));
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        zombie.setInvulnerable(true);
         zombie.setAI(false);
+        zombie.getPersistentDataContainer().remove(REVIVE_TARGET_KEY);
 
-        if(player!=null && Teammanager.isPlayerInTeam(player,Teammanager.zombieday_team)) {
-            BukkitTask task = new BukkitRunnable(){
-
+        if(player!=null && player.isOnline() && Teammanager.isPlayerInTeam(player,Teammanager.zombieday_team)) {
+            new BukkitRunnable(){
                 @Override
                 public void run() {
-                    if(player.isOnline()&&entity.isValid()&&Zombiedaygame.isstart){
+                    if(player.isOnline()&&zombie.isValid()&&Zombiedaygame.isstart){
+                        if (player.isDead()) {
+                            player.spigot().respawn();
+                        }
+                        if (player.getGameMode() == GameMode.SPECTATOR && player.getSpectatorTarget() != null) {
+                            player.setSpectatorTarget(null);
+                        }
                         player.setGameMode(GameMode.ADVENTURE);
-                        player.teleport(entity);
-                        entity.remove();
+                        player.teleport(zombie);
+                        zombie.remove();
                         server.broadcast(miniMessage.deserialize("<b><#47ff69>"+saver.getName()+"救起"+player.getName()));
                     }
                 }
             }.runTaskLater(instance,60);
-        }
-        else {
-            entity.getWorld().spawnEntity(entity.getLocation(), EntityType.VILLAGER);
-            entity.remove();
+        } else {
+            zombie.remove();
         }
     }
     @EventHandler
@@ -159,56 +178,11 @@ public class EntityListener implements Listener {
             event.getDrops().clear();
             PersistentDataContainer pdc =  zombie.getPersistentDataContainer();
             String type = pdc.getOrDefault(zombie_type, PersistentDataType.STRING,"null");
-            List<ItemStack> customDrops;
-            switch (type){
-                case "normal":
-
-                    Zombiedaygame.zombies.remove(zombie);
-                    Zombiedaygame.zombiecount=Zombiedaygame.zombies.size();
-
-                    customDrops = ZombieLoot.generateLoot(type);
-                    event.getDrops().addAll(customDrops);
-                    break;
-                case "fast":
-
-                    Zombiedaygame.zombies.remove(zombie);
-                    Zombiedaygame.zombiecount=Zombiedaygame.zombies.size();
-
-                    customDrops = ZombieLoot.generateLoot(type);
-                    event.getDrops().addAll(customDrops);
-                    break;
-                case "highjump":
-
-                    Zombiedaygame.zombies.remove(zombie);
-                    Zombiedaygame.zombiecount=Zombiedaygame.zombies.size();
-
-                    customDrops = ZombieLoot.generateLoot(type);
-                    event.getDrops().addAll(customDrops);
-                    break;
-                case "police":
-
-                    Zombiedaygame.zombies.remove(zombie);
-                    Zombiedaygame.zombiecount=Zombiedaygame.zombies.size();
-
-                    customDrops = ZombieLoot.generateLoot(type);
-                    event.getDrops().addAll(customDrops);
-                    break;
-                case "rich":
-
-                    Zombiedaygame.zombies.remove(zombie);
-                    Zombiedaygame.zombiecount=Zombiedaygame.zombies.size();
-                    customDrops = ZombieLoot.generateLoot(type);
-                    event.getDrops().addAll(customDrops);
-                    break;
-                case "boss":
-                    Zombiedaygame.zombies.remove(zombie);
-                    Zombiedaygame.zombiecount=Zombiedaygame.zombies.size();
-
-                    customDrops = ZombieLoot.generateLoot(type);
-                    event.getDrops().addAll(customDrops);
-                    break;
-                case "null":
-                    break;
+            if (!"null".equals(type)) {
+                Zombiedaygame.zombies.remove(zombie);
+                Zombiedaygame.zombiecount = Zombiedaygame.zombies.size();
+                List<ItemStack> customDrops = ZombieLoot.generateLoot(type);
+                event.getDrops().addAll(customDrops);
             }
         } else if (event.getEntity() instanceof IronGolem||event.getEntity() instanceof Silverfish||event.getEntity() instanceof Slime) {
             event.getDrops().clear();
@@ -267,8 +241,8 @@ public class EntityListener implements Listener {
                 ItemStack item = event.getPlayer().getInventory().getItemInMainHand();
                 if (item.getType().equals(Material.EMERALD)) {
                     int num = item.getAmount();
-                    if(num==64){
-                        item.setAmount(0);
+                    if(num>=64){
+                        item.setAmount(num-64);
                         ItemStack randomitem = Lottery.getRandomItem();
                         event.getPlayer().getInventory().addItem(randomitem);
                         server.broadcast(
@@ -317,8 +291,14 @@ public class EntityListener implements Listener {
     }
     @EventHandler
     public static void onplayerusespawnegg(PlayerInteractEvent event){
+        if(!Zombiedaygame.isstart){
+            return;
+        }
         if(event.getAction().equals(Action.RIGHT_CLICK_BLOCK)){
             Player player = event.getPlayer();
+            if(!Teammanager.isPlayerInTeam(player,Teammanager.zombieday_team)){
+                return;
+            }
             Block block = event.getClickedBlock();
             ItemStack itemStack = event.getItem();
             if (block != null &&itemStack!=null) {
@@ -357,8 +337,8 @@ public class EntityListener implements Listener {
             return;
         }
         Inventory inv = event.getView().getTopInventory();
-        if(inv.equals(TrushCan.inventory)){
-            TrushCan.clear();
+        if(TrushCan.isTrashCan(inv)){
+            inv.clear();
         }
     }
 }

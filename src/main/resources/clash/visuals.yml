@@ -22,3 +22,5 @@ models:
   spell-line: "mlcgames:clash/indicator/spell_line"
   building-footprint: "mlcgames:clash/indicator/building_footprint"
   teammate-preview: "mlcgames:clash/indicator/teammate_preview"
+  range-ring: "mlcgames:clash/indicator/range_ring"
+  blind-ring: "mlcgames:clash/indicator/blind_ring"

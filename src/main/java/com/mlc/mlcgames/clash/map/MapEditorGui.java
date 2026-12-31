@@ -41,10 +41,12 @@ public final class MapEditorGui {
 
     private static final int SLOT_TOWER_RANGE = 5;
     private static final int SLOT_MODIFIERS = 8;
+    private static final int SLOT_PRINCESS_HP = 27;
     private static final int SLOT_PRINCESS_DMG = 28;
     private static final int SLOT_PRINCESS_SPD = 29;
     private static final int SLOT_KING_DMG = 33;
     private static final int SLOT_KING_SPD = 34;
+    private static final int SLOT_KING_HP = 35;
     private static final int SLOT_STATUS = 40;
     private static final int SLOT_TP = 45;
     private static final int SLOT_WAND = 46;
@@ -241,6 +243,15 @@ public final class MapEditorGui {
         var mod = map.modifiers();
         double pDps = mod.princessDamage() / Math.max(0.05, mod.princessIntervalTicks() / 20.0);
         double kDps = mod.kingDamage() / Math.max(0.05, mod.kingIntervalTicks() / 20.0);
+        inv.setItem(SLOT_PRINCESS_HP, plain(Material.GOLDEN_APPLE, "<aqua><bold>公主塔基础血量</bold></aqua>", List.of(
+                String.format(Locale.ROOT, "<gray>1v1 基础血量: <green>%.0f</green></gray>", mod.princessBaseHp()),
+                String.format(Locale.ROOT, "<dark_gray>5v5: %.0f | 10v10: %.0f</dark_gray>",
+                        Math.round(mod.princessBaseHp() * com.mlc.mlcgames.clash.scaling.DynamicScalingPolicy.towerHpMultiplier(5)),
+                        Math.round(mod.princessBaseHp() * com.mlc.mlcgames.clash.scaling.DynamicScalingPolicy.towerHpMultiplier(10))),
+                "",
+                "<green>[左键 -100]  [右键 +100]</green>",
+                "<yellow>[Shift+左/右 步长 ×5]</yellow>"
+        )));
         inv.setItem(SLOT_PRINCESS_DMG, plain(Material.IRON_SWORD, "<aqua><bold>公主塔单发伤害</bold></aqua>", List.of(
                 String.format(Locale.ROOT, "<gray>当前伤害: <red>%.0f</red>  <dark_gray>(1v1 DPS %.0f)</dark_gray></gray>", mod.princessDamage(), pDps),
                 "",
@@ -274,6 +285,15 @@ public final class MapEditorGui {
                 "",
                 "<green>[左键 -1t 加快]  [右键 +1t 减慢]</green>",
                 "<yellow>[Shift+左/右 步长 ×4]</yellow>"
+        )));
+        inv.setItem(SLOT_KING_HP, plain(Material.ENCHANTED_GOLDEN_APPLE, "<gold><bold>国王塔基础血量</bold></gold>", List.of(
+                String.format(Locale.ROOT, "<gray>1v1 基础血量: <green>%.0f</green></gray>", mod.kingBaseHp()),
+                String.format(Locale.ROOT, "<dark_gray>5v5: %.0f | 10v10: %.0f</dark_gray>",
+                        Math.round(mod.kingBaseHp() * com.mlc.mlcgames.clash.scaling.DynamicScalingPolicy.towerHpMultiplier(5)),
+                        Math.round(mod.kingBaseHp() * com.mlc.mlcgames.clash.scaling.DynamicScalingPolicy.towerHpMultiplier(10))),
+                "",
+                "<green>[左键 -200]  [右键 +200]</green>",
+                "<yellow>[Shift+左/右 步长 ×5]</yellow>"
         )));
 
         // ==================== 第 5~6 行：总校验与快捷按钮 ====================
@@ -420,7 +440,8 @@ public final class MapEditorGui {
                 mult = Math.round(Math.clamp(mult + delta, 0.2, 5.0) * 10.0) / 10.0;
             }
             map.setModifiers(new MapTemplate.ModifiersSpec(mult, jump, m.princessRange(), m.kingRange(),
-                    m.princessDamage(), m.princessIntervalTicks(), m.kingDamage(), m.kingIntervalTicks()));
+                    m.princessDamage(), m.princessIntervalTicks(), m.kingDamage(), m.kingIntervalTicks(),
+                    m.princessBaseHp(), m.kingBaseHp()));
             registry.save(map);
             render(inv, holder, map);
             return;
@@ -436,7 +457,21 @@ public final class MapEditorGui {
                 pRange = Math.clamp(pRange + delta, 3.0, 16.0);
             }
             map.setModifiers(new MapTemplate.ModifiersSpec(m.elixirMultiplier(), m.allowRiverJump(), pRange, kRange,
-                    m.princessDamage(), m.princessIntervalTicks(), m.kingDamage(), m.kingIntervalTicks()));
+                    m.princessDamage(), m.princessIntervalTicks(), m.kingDamage(), m.kingIntervalTicks(),
+                    m.princessBaseHp(), m.kingBaseHp()));
+            registry.save(map);
+            render(inv, holder, map);
+            return;
+        }
+        if (slot == SLOT_PRINCESS_HP || slot == SLOT_KING_HP) {
+            var m = map.modifiers();
+            double baseStep = slot == SLOT_PRINCESS_HP ? 100.0 : 200.0;
+            double step = (click.isRightClick() ? baseStep : -baseStep) * (click.isShiftClick() ? 5.0 : 1.0);
+            double pHp = slot == SLOT_PRINCESS_HP ? Math.clamp(m.princessBaseHp() + step, 200.0, 50000.0) : m.princessBaseHp();
+            double kHp = slot == SLOT_KING_HP ? Math.clamp(m.kingBaseHp() + step, 200.0, 50000.0) : m.kingBaseHp();
+            map.setModifiers(new MapTemplate.ModifiersSpec(m.elixirMultiplier(), m.allowRiverJump(),
+                    m.princessRange(), m.kingRange(), m.princessDamage(), m.princessIntervalTicks(),
+                    m.kingDamage(), m.kingIntervalTicks(), pHp, kHp));
             registry.save(map);
             render(inv, holder, map);
             return;
@@ -447,7 +482,8 @@ public final class MapEditorGui {
             double pDmg = slot == SLOT_PRINCESS_DMG ? Math.clamp(m.princessDamage() + step, 10.0, 2000.0) : m.princessDamage();
             double kDmg = slot == SLOT_KING_DMG ? Math.clamp(m.kingDamage() + step, 10.0, 2000.0) : m.kingDamage();
             map.setModifiers(new MapTemplate.ModifiersSpec(m.elixirMultiplier(), m.allowRiverJump(),
-                    m.princessRange(), m.kingRange(), pDmg, m.princessIntervalTicks(), kDmg, m.kingIntervalTicks()));
+                    m.princessRange(), m.kingRange(), pDmg, m.princessIntervalTicks(), kDmg, m.kingIntervalTicks(),
+                    m.princessBaseHp(), m.kingBaseHp()));
             registry.save(map);
             render(inv, holder, map);
             return;
@@ -458,7 +494,8 @@ public final class MapEditorGui {
             int pIv = slot == SLOT_PRINCESS_SPD ? Math.clamp(m.princessIntervalTicks() + step, 4, 60) : m.princessIntervalTicks();
             int kIv = slot == SLOT_KING_SPD ? Math.clamp(m.kingIntervalTicks() + step, 4, 60) : m.kingIntervalTicks();
             map.setModifiers(new MapTemplate.ModifiersSpec(m.elixirMultiplier(), m.allowRiverJump(),
-                    m.princessRange(), m.kingRange(), m.princessDamage(), pIv, m.kingDamage(), kIv));
+                    m.princessRange(), m.kingRange(), m.princessDamage(), pIv, m.kingDamage(), kIv,
+                    m.princessBaseHp(), m.kingBaseHp()));
             registry.save(map);
             render(inv, holder, map);
             return;

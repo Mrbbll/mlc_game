@@ -128,6 +128,8 @@ public final class MapRegistry {
         yml.set("modifiers.princess-interval-ticks", tpl.modifiers().princessIntervalTicks());
         yml.set("modifiers.king-damage", tpl.modifiers().kingDamage());
         yml.set("modifiers.king-interval-ticks", tpl.modifiers().kingIntervalTicks());
+        yml.set("modifiers.princess-base-hp", tpl.modifiers().princessBaseHp());
+        yml.set("modifiers.king-base-hp", tpl.modifiers().kingBaseHp());
 
         Box3D b = tpl.bounds().box();
         writeRelPos(yml.createSection("bounds.min"), new RelPos(b.minX(), b.minY(), b.minZ()));
@@ -228,7 +230,9 @@ public final class MapRegistry {
                 yml.getDouble("modifiers.princess-damage", 90.0),
                 yml.getInt("modifiers.princess-interval-ticks", 16),
                 yml.getDouble("modifiers.king-damage", 110.0),
-                yml.getInt("modifiers.king-interval-ticks", 20)
+                yml.getInt("modifiers.king-interval-ticks", 20),
+                yml.getDouble("modifiers.princess-base-hp", 2500.0),
+                yml.getDouble("modifiers.king-base-hp", 4200.0)
         ));
 
         RelPos bMin = readRelPos(yml.getConfigurationSection("bounds.min"), new RelPos(-30, -5, -45));

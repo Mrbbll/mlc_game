@@ -34,6 +34,7 @@ public class Teammanager {
     public static Team clash_prepareteam;
     public static Team clash_red;
     public static Team clash_blue;
+    public static Team clash_spectator;
 
     public static Team team_1;
     public static Team team_2;
@@ -72,6 +73,8 @@ public class Teammanager {
         clash_red.prefix(Component.text("[红] ", NamedTextColor.RED));
         clash_blue = createTeam("clash_blue", NamedTextColor.BLUE);
         clash_blue.prefix(Component.text("[蓝] ", NamedTextColor.BLUE));
+        clash_spectator = createTeam("clash_spectator", NamedTextColor.GRAY);
+        clash_spectator.prefix(Component.text("[旁观] ", NamedTextColor.GRAY));
 
         team_1 = createTeam("AQUA", NamedTextColor.AQUA);
         team_1.displayName(Component.text("青队"));

@@ -19,6 +19,9 @@ public class Init {
         Item.init();
         Zombiedaygame.turn = 0;
         Zombiedaygame.isstart = false;
+        Zombiedaygame.maxTurns = Math.max(1, zombiedayConfiguration.getInt("game.max_turns", 30));
+        Zombiedaygame.zombieDamageMultiplier = Math.max(0.1, zombiedayConfiguration.getDouble("zombie.damage_multiplier", 1.0));
+        Zombiedaygame.zombieHealthMultiplier = Math.max(0.1, zombiedayConfiguration.getDouble("zombie.health_multiplier", 1.0));
         Zombiedaygame.respawnloc = zombiedayConfiguration.getLocation("location.respawnloc");
         if(Zombiedaygame.respawnloc == null){
             Zombiedaygame.respawnloc = new Location(instance.getServer().getWorld("world"),0,0,0 );

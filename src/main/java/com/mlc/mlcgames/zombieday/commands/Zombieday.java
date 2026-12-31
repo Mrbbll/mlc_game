@@ -49,25 +49,30 @@ public class Zombieday implements TabExecutor {
                     sender.sendMessage("请输入难度等级");
                     return false;
                 }
-                if(Difficulty.values().length <= Integer.parseInt(args[1])){
+                int diffIdx = parseNonNegativeInt(args[1]);
+                if(diffIdx < 0 || Difficulty.values().length <= diffIdx){
                     sender.sendMessage("请输入正确的难度等级");
                     return false;
                 }
-                Zombiedaygame.difficulty = Difficulty.values()[Integer.parseInt(args[1])];
+                Zombiedaygame.difficulty = Difficulty.values()[diffIdx];
                 server.broadcast(miniMessage.deserialize("难度等级已设置为<b> " + Zombiedaygame.difficulty.withcolor()));
                 break;
             case "spawn":
-                Player player = (Player) sender;
+                if(!(sender instanceof Player player)){
+                    sender.sendMessage("只有玩家可以使用该命令");
+                    return false;
+                }
                 sender.sendMessage("生成测试僵尸");
                 if(args.length < 2){
                     sender.sendMessage("请输入僵尸类型");
                     return false;
                 }
-                if(Zombietype.values().length <= Integer.parseInt(args[1])){
+                int typeIdx = parseNonNegativeInt(args[1]);
+                if(typeIdx < 0 || Zombietype.values().length <= typeIdx){
                     sender.sendMessage("请输入正确的僵尸类型");
                     return false;
                 }
-                Zombietype type = Zombietype.values()[Integer.parseInt(args[1])];
+                Zombietype type = Zombietype.values()[typeIdx];
                 Spwaner.spawnzombie(player.getLocation(),1,5,20,1, type);
                 break;
             case "start":
@@ -75,27 +80,45 @@ public class Zombieday implements TabExecutor {
                 sender.sendMessage("开始游戏");
                 break;
             case "give":
+                if(!(sender instanceof Player player1)){
+                    sender.sendMessage("只有玩家可以使用该命令");
+                    return false;
+                }
                 sender.sendMessage("调试");
                 if(args.length < 2){
                     sender.sendMessage("请输入序号");
                     return false;
                 }
-                if(itemlist.size() <= Integer.parseInt(args[1])){
+                int itemIdx = parseNonNegativeInt(args[1]);
+                if(itemIdx < 0 || itemlist.size() <= itemIdx){
                     sender.sendMessage("序号超出范围");
                     return false;
                 }
-                ItemStack item = itemlist.get(Integer.parseInt(args[1]));
-                Player player1 = (Player) sender;
+                ItemStack item = itemlist.get(itemIdx);
                 player1.getInventory().addItem(item);
                 break;
             case "menu":
-                PotionInv.open((Player) sender);
+                if(!(sender instanceof Player menuPlayer)){
+                    sender.sendMessage("只有玩家可以使用该命令");
+                    return false;
+                }
+                PotionInv.open(menuPlayer);
+                break;
             default:
                 sender.sendMessage("请输入正确的命令参数");
                 break;
         }
 
         return false;
+    }
+
+    private static int parseNonNegativeInt(String raw) {
+        try {
+            int value = Integer.parseInt(raw);
+            return value >= 0 ? value : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     @Override

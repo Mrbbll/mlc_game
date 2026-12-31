@@ -36,12 +36,22 @@ public final class AimRaycastTask {
     public void updatePlayer(ClashPlayer cp, MapTemplate map, ZoneEvaluator zones,
                              Set<String> destroyedTowerIds, Collection<double[]> buildingFootprints,
                              List<Player> teamViewers) {
+        updatePlayer(cp, map, zones, destroyedTowerIds, buildingFootprints, teamViewers, List.of());
+    }
+
+    public void updatePlayer(ClashPlayer cp, MapTemplate map, ZoneEvaluator zones,
+                             Set<String> destroyedTowerIds, Collection<double[]> buildingFootprints,
+                             List<Player> teamViewers, List<Player> spectators) {
         Player p = cp.bukkit();
         if (p == null || !p.isOnline() || cp.cycle() == null) return;
         String key = "aim_" + cp.uuid();
+        String rangeKey = "aim_range_" + cp.uuid();
+        String blindKey = "aim_blind_" + cp.uuid();
         int slot = p.getInventory().getHeldItemSlot();
         if (slot < 0 || slot > 3) {
             previewService.remove(key);
+            previewService.remove(rangeKey);
+            previewService.remove(blindKey);
             cp.updateAim(null, null, false);
             return;
         }
@@ -49,12 +59,16 @@ public final class AimRaycastTask {
         CardDefinition card = cardRegistry.get(cardId);
         if (card == null) {
             previewService.remove(key);
+            previewService.remove(rangeKey);
+            previewService.remove(blindKey);
             cp.updateAim(null, null, false);
             return;
         }
         Location hit = raycastGround(p, map.origin().y(), map);
         if (hit == null) {
             previewService.remove(key);
+            previewService.remove(rangeKey);
+            previewService.remove(blindKey);
             cp.updateAim(null, cardId, false);
             return;
         }
@@ -94,11 +108,41 @@ public final class AimRaycastTask {
             length = width;
         }
 
-        // 非法红圈仅本人可见；合法预览按开关决定是否共享给本队（绝不发给敌方）
-        List<Player> viewers = (!res.valid() || !showTeammateCursor)
+        // 非法红圈仅本人可见；合法预览按开关决定是否共享给本队；旁观者始终可见双方全部预览框
+        List<Player> baseViewers = (!res.valid() || !showTeammateCursor)
                 ? Collections.singletonList(p)
                 : teamViewers;
+        List<Player> viewers;
+        if (spectators == null || spectators.isEmpty()) {
+            viewers = baseViewers;
+        } else {
+            viewers = new java.util.ArrayList<>(baseViewers);
+            for (Player sp : spectators) {
+                if (sp != null && sp.isOnline() && !viewers.contains(sp)) viewers.add(sp);
+            }
+        }
         previewService.showOrUpdate(key, kind, displayCenter, width, length, yaw, viewers);
+
+        // 放置有攻击范围的建筑时同步显示射程圈（及迫击炮近身盲区红圈）
+        if (res.valid() && card.category() == CardCategory.BUILDING
+                && card.building() != null && card.building().range() > 0.05) {
+            var b = card.building();
+            float outerDiam = (float) ((b.range() + b.radius()) * 2.0);
+            previewService.showOrUpdate(rangeKey, IndicatorKind.RANGE_RING,
+                    hit.clone().add(0, -0.01, 0), outerDiam, outerDiam, 0f, viewers);
+            var minRangeTrait = b.findTrait("MIN_RANGE");
+            double minRange = minRangeTrait != null ? minRangeTrait.dbl("min", 0.0) : 0.0;
+            if (minRange > 0.05) {
+                float innerDiam = (float) ((minRange + b.radius()) * 2.0);
+                previewService.showOrUpdate(blindKey, IndicatorKind.BLIND_RING,
+                        hit.clone().add(0, 0.01, 0), innerDiam, innerDiam, 0f, viewers);
+            } else {
+                previewService.remove(blindKey);
+            }
+        } else {
+            previewService.remove(rangeKey);
+            previewService.remove(blindKey);
+        }
     }
 
     public static Location raycastGround(Player player, double groundY, MapTemplate map) {

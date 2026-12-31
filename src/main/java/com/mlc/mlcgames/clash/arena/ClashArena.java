@@ -82,9 +82,11 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
     private final com.mlc.mlcgames.clash.packet.VirtualProjectileService virtualProjectiles = new com.mlc.mlcgames.clash.packet.VirtualProjectileService();
 
     private final Map<UUID, ClashPlayer> players = new LinkedHashMap<>();
+    private final Set<UUID> spectators = new HashSet<>();
     private final Map<String, ClashTower> towers = new LinkedHashMap<>();
     private final Set<String> destroyedTowerIds = new HashSet<>();
     private final Map<TeamSide, Integer> crowns = new EnumMap<>(TeamSide.class);
+    private final Map<UUID, Integer> rangePreviewTokens = new HashMap<>();
 
     private GameState state = GameState.WAITING;
     private MatchPhase phase = MatchPhase.NORMAL;
@@ -213,7 +215,7 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         state = GameState.WAITING;
         mapLocked = false;
         if (mapSelector.candidates().isEmpty()) {
-            mapSelector.pickCandidates(mapRegistry, Math.max(2, players.size()), voteChoices);
+            mapSelector.pickAllEnabled(mapRegistry);
         }
         hud.broadcast(players.values(),
                 "<gold>已进入准备状态（" + players.size() + " 人）！</gold> <gray>请右键手持道具 <yellow>编辑卡组</yellow> 与 <aqua>地图投票</aqua>，执行 <white>/clash start</white> 开战。</gray>");
@@ -241,13 +243,14 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         }
         giveLobbyItems(player);
         if (mapSelector.candidates().isEmpty()) {
-            mapSelector.pickCandidates(mapRegistry, Math.max(2, players.size()), voteChoices);
+            mapSelector.pickAllEnabled(mapRegistry);
         }
         hud.broadcast(players.values(), "<green>+ " + player.getName() + "</green> <gray>进入了 Clash 准备状态 (" + players.size() + "/" + maxPlayers + ")，等待 <white>/clash admin start</white> 开始。</gray>");
         com.mlc.mlcgames.clash.ui.TeamSelectGui.refreshAllOpen(this);
     }
 
     public void leave(UUID uuid) {
+        spectators.remove(uuid);
         ClashPlayer cp = players.remove(uuid);
         if (cp == null) return;
         Player p = cp.bukkit();
@@ -257,6 +260,8 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
             hud.hideFromPlayer(p);
             visibility.removePlayer(uuid, p.getEntityId());
             previews.remove("aim_" + uuid);
+            previews.remove("aim_range_" + uuid);
+            previews.remove("aim_blind_" + uuid);
             cp.snapshot().restore(p);
             p.sendMessage(MM.deserialize("<gray>已退出 Clash 并还原状态。</gray>"));
         }
@@ -309,8 +314,71 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         enterResetting();
     }
 
+        // 仅在实体右键（塔守卫 / 范围建筑核心 / 隐形交互框）时展示 4 秒纯发包射程圈
+        public boolean handleEntityRangePreview(Player player, Entity clicked) {
+            if (state != GameState.ACTIVE || clicked == null || !players.containsKey(player.getUniqueId())) {
+                return false;
+            }
+            for (ClashTower t : towers.values()) {
+                if (t.isDestroyed() || !t.ownsGarrison(clicked)) continue;
+                Location c = t.centerLocation();
+                double groundY = activeMap != null ? activeMap.surfaceWorldYAt(c.getX() - activeMap.origin().x(), c.getZ() - activeMap.origin().z()) : c.getY();
+                Location ringCenter = new Location(c.getWorld(), c.getX(), groundY, c.getZ());
+                double halfW = Math.max(t.worldHitbox().getWidthX(), t.worldHitbox().getWidthZ()) * 0.5;
+                float diameter = (float) ((t.range() + halfW) * 2.0);
+                showTimedRangeRings(player, ringCenter, diameter, 0.0f);
+                hud.sendActionBar(player, String.format(Locale.ROOT,
+                        "%s♛ %s%s 攻击范围: <white>%.1f 格</white>",
+                        t.team().miniMessageTag(), t.team().displayName(), t.role().displayName(), t.range()));
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.3f);
+                return true;
+            }
+            if (unitRegistry != null) {
+                for (BuildingInstance b : unitRegistry.allBuildings()) {
+                    if (!b.isAlive() || b.spec().range() <= 0 || !b.ownsInteractEntity(clicked)) continue;
+                    Location c = b.location();
+                    float outerDiam = (float) ((b.spec().range() + b.radius()) * 2.0);
+                    var minRangeTrait = b.spec().findTrait("MIN_RANGE");
+                    double minRange = minRangeTrait != null ? minRangeTrait.dbl("min", 0.0) : 0.0;
+                    float innerDiam = minRange > 0 ? (float) ((minRange + b.radius()) * 2.0) : 0.0f;
+                    showTimedRangeRings(player, c, outerDiam, innerDiam);
+                    String blindTip = minRange > 0
+                            ? String.format(Locale.ROOT, " <red>(近身盲区 %.1f 格)</red>", minRange)
+                            : "";
+                    hud.sendActionBar(player, String.format(Locale.ROOT,
+                            "%s%s 攻击范围: <white>%.1f 格</white>%s",
+                            b.team().miniMessageTag(), b.cardName(), b.spec().range(), blindTip));
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.3f);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void showTimedRangeRings(Player viewer, Location center, float outerDiam, float innerDiam) {
+            UUID uid = viewer.getUniqueId();
+            int token = rangePreviewTokens.merge(uid, 1, Integer::sum);
+            String outerKey = "range_outer_" + uid;
+            String innerKey = "range_inner_" + uid;
+            List<Player> onlyViewer = List.of(viewer);
+            previews.showOrUpdate(outerKey, IndicatorKind.RANGE_RING, center, outerDiam, outerDiam, 0f, onlyViewer);
+            if (innerDiam > 0.1f) {
+                previews.showOrUpdate(innerKey, IndicatorKind.BLIND_RING,
+                        center.clone().add(0, 0.02, 0), innerDiam, innerDiam, 0f, onlyViewer);
+            } else {
+                previews.remove(innerKey);
+            }
+            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                if (Integer.valueOf(token).equals(rangePreviewTokens.get(uid))) {
+                    previews.remove(outerKey);
+                    previews.remove(innerKey);
+                }
+            }, 80L);
+        }
+
     public void handleCardUse(Player player) {
         if (state != GameState.ACTIVE) return;
+        if (spectators.contains(player.getUniqueId())) return;
         ClashPlayer cp = players.get(player.getUniqueId());
         if (cp == null || cp.cycle() == null) return;
         int slot = player.getInventory().getHeldItemSlot();
@@ -339,8 +407,11 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         cp.incCardsPlayed();
         syncHotbar(cp);
 
-        // 发送仅本队可见的 1 秒部署前摇贴图
-        List<Player> teamViewers = onlineTeamPlayers(cp.team());
+        // 发送仅本队 + 旁观者可见的 1 秒部署前摇贴图
+        List<Player> teamViewers = new ArrayList<>(onlineTeamPlayers(cp.team()));
+        for (Player sp : onlineSpectators()) {
+            if (!teamViewers.contains(sp)) teamViewers.add(sp);
+        }
         float size = (float) (card.previewRadius() * 2.0);
         previews.showTimed(plugin, "deploy_" + UUID.randomUUID(), IndicatorKind.TEAMMATE_PREVIEW,
                 ground, size, size, cp.team() == TeamSide.RED ? 0f : 180f, teamViewers, deployDelayTicks);
@@ -380,7 +451,7 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         state = GameState.COUNTDOWN;
         stateSecondsLeft = countdownSeconds;
         mapLocked = false;
-        mapSelector.pickCandidates(mapRegistry, players.size(), voteChoices);
+        mapSelector.pickAllEnabled(mapRegistry);
         hud.broadcast(players.values(), "<gold>人满准备！</gold> <yellow>" + countdownSeconds + "s 后开战，使用 <aqua>/clash vote</aqua> 或快捷栏地图投票。</yellow>");
     }
 
@@ -423,12 +494,18 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         spellExecutor = new SpellExecutor(plugin, unitRegistry, cardRegistry, this);
         spellExecutor.setVirtualProjectiles(virtualProjectiles);
 
-        // 优先保留通过大厅 /team join clash_red|clash_blue 预分队的玩家，其余随机均分
+        // 优先保留通过大厅选队菜单/主计分板预分的红/蓝/旁观玩家，其余随机均分
+        spectators.clear();
         Map<UUID, TeamSide> teamMap = new HashMap<>();
         List<ClashPlayer> unassigned = new ArrayList<>();
         int redCount = 0;
         int blueCount = 0;
         for (ClashPlayer cp : players.values()) {
+            if (isInSpectatorTeam(cp.name())) {
+                cp.setTeam(null);
+                spectators.add(cp.uuid());
+                continue;
+            }
             TeamSide preset = detectMainScoreboardClashTeam(cp.name());
             if (preset != null) {
                 cp.setTeam(preset);
@@ -448,7 +525,12 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
             else blueCount++;
         }
         for (ClashPlayer cp : players.values()) {
-            syncMainScoreboardTeam(cp.name(), cp.team());
+            if (spectators.contains(cp.uuid())) {
+                removeFromClashTeams(cp.name());
+                if (Teammanager.clash_spectator != null) Teammanager.clash_spectator.addEntry(cp.name());
+            } else {
+                syncMainScoreboardTeam(cp.name(), cp.team());
+            }
         }
 
         int maxTeam = Math.max(1, Math.max(teamCount(TeamSide.RED), teamCount(TeamSide.BLUE)));
@@ -458,21 +540,19 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
                 ClashTower tower = new ClashTower(spec, side, world, activeMap.origin(), maxTeam);
                 var m = activeMap.modifiers();
                 if (spec.role() == TowerRole.KING) {
-                    tower.setStatOverrides(m.kingRange(), m.kingDamage(), m.kingIntervalTicks(), maxTeam);
+                    tower.setStatOverrides(m.kingRange(), m.kingDamage(), m.kingIntervalTicks(), m.kingBaseHp(), maxTeam);
                 } else {
-                    tower.setStatOverrides(m.princessRange(), m.princessDamage(), m.princessIntervalTicks(), maxTeam);
+                    tower.setStatOverrides(m.princessRange(), m.princessDamage(), m.princessIntervalTicks(), m.princessBaseHp(), maxTeam);
                 }
                 tower.initVisuals();
                 towers.put(spec.id().toUpperCase(), tower);
             }
         }
 
-        // 传送指挥官、开启飞行、初始化圣水与 4+1 卡组循环
+        // 传送指挥官与旁观者、开启飞行；仅战斗玩家初始化圣水与 4+1 卡组循环
         for (ClashPlayer cp : players.values()) {
             Player p = cp.bukkit();
             if (p == null || !p.isOnline()) continue;
-            var sp = activeMap.team(cp.team()).commanderSpawn();
-            if (sp != null) p.teleport(sp.toWorld(world, activeMap.origin()));
             p.setGameMode(GameMode.ADVENTURE);
             p.setAllowFlight(true);
             p.setFlying(true);
@@ -480,6 +560,16 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
             p.setInvulnerable(true);
             p.setFoodLevel(20);
             p.setHealth(20.0);
+            if (spectators.contains(cp.uuid())) {
+                var o = activeMap.origin();
+                p.teleport(new Location(world, o.x(), o.y() + 14.0, o.z(), 0f, 35f));
+                p.getInventory().clear();
+                p.setLevel(0);
+                p.setExp(0f);
+                continue;
+            }
+            var sp = activeMap.team(cp.team()).commanderSpawn();
+            if (sp != null) p.teleport(sp.toWorld(world, activeMap.origin()));
             cp.initMatchState(maxElixir, 5.0, deckStorage.getDeck(cp.uuid()));
             syncHotbar(cp);
             cp.elixir().syncXpBar(p);
@@ -531,9 +621,10 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         int redN = Math.max(1, teamCount(TeamSide.RED));
         int blueN = Math.max(1, teamCount(TeamSide.BLUE));
 
-        // 1. 圣水回复与经验条同步
+        // 1. 圣水回复与经验条同步（跳过旁观者）
         if (tickCounter % elixirSyncTicks == 0) {
             for (ClashPlayer cp : players.values()) {
+                if (spectators.contains(cp.uuid()) || cp.team() == null) continue;
                 Player p = cp.bukkit();
                 if (p == null || !p.isOnline()) continue;
                 int mine = cp.team() == TeamSide.RED ? redN : blueN;
@@ -548,14 +639,17 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
             }
         }
 
-        // 2. 指挥官飞行边界钳制 & 仅本队可见地面贴图预览
+        // 2. 指挥官/旁观者飞行边界钳制 & 地面贴图预览（旁观者可见双方全部预览框）
         if (tickCounter % 2 == 0) {
             List<double[]> footprints = unitRegistry.buildingFootprints();
+            List<Player> specViewers = onlineSpectators();
             for (ClashPlayer cp : players.values()) {
                 Player p = cp.bukkit();
                 if (p == null || !p.isOnline()) continue;
                 clampCommanderFlight(p);
-                aimTask.updatePlayer(cp, activeMap, zones, destroyedTowerIds, footprints, onlineTeamPlayers(cp.team()));
+                if (spectators.contains(cp.uuid()) || cp.team() == null) continue;
+                aimTask.updatePlayer(cp, activeMap, zones, destroyedTowerIds, footprints,
+                        onlineTeamPlayers(cp.team()), specViewers);
             }
         }
 
@@ -719,6 +813,7 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         } finally {
             moveParticipantsToPrepareTeam(finishingPlayers);
             players.clear();
+            spectators.clear();
             // 保留副本世界不卸载不删除，下一局直接清空旧区域并重新克隆模板
             matchWorld = null;
             mapSelector.clear();
@@ -769,6 +864,14 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         return player == null ? null : detectMainScoreboardClashTeam(player.getName());
     }
 
+    public boolean isLobbySpectator(Player player) {
+        return player != null && isInSpectatorTeam(player.getName());
+    }
+
+    public boolean isSpectator(UUID uuid) {
+        return uuid != null && spectators.contains(uuid);
+    }
+
     public void setLobbyTeamPreference(Player player, TeamSide side) {
         if (player == null) return;
         String name = player.getName();
@@ -787,13 +890,38 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         com.mlc.mlcgames.clash.ui.TeamSelectGui.refreshAllOpen(this);
     }
 
+    public void setLobbySpectator(Player player) {
+        if (player == null) return;
+        String name = player.getName();
+        removeFromClashTeams(name);
+        if (Teammanager.clash_spectator != null) {
+            Teammanager.clash_spectator.addEntry(name);
+        }
+        ClashPlayer cp = players.get(player.getUniqueId());
+        if (cp != null) {
+            cp.setTeam(null);
+        }
+        com.mlc.mlcgames.clash.ui.TeamSelectGui.refreshAllOpen(this);
+    }
+
     public List<String> lobbyTeamNames(TeamSide side) {
         List<String> out = new ArrayList<>();
         for (ClashPlayer cp : players.values()) {
             Player p = cp.bukkit();
             if (p == null || !p.isOnline()) continue;
+            if (isInSpectatorTeam(cp.name())) continue;
             TeamSide pref = detectMainScoreboardClashTeam(cp.name());
             if (pref == side) out.add(cp.name());
+        }
+        return out;
+    }
+
+    public List<String> lobbySpectatorNames() {
+        List<String> out = new ArrayList<>();
+        for (ClashPlayer cp : players.values()) {
+            Player p = cp.bukkit();
+            if (p == null || !p.isOnline()) continue;
+            if (isInSpectatorTeam(cp.name())) out.add(cp.name());
         }
         return out;
     }
@@ -803,6 +931,7 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         if (Teammanager.clash_prepareteam != null) lobbyTeams.add(Teammanager.clash_prepareteam);
         if (Teammanager.clash_red != null) lobbyTeams.add(Teammanager.clash_red);
         if (Teammanager.clash_blue != null) lobbyTeams.add(Teammanager.clash_blue);
+        if (Teammanager.clash_spectator != null) lobbyTeams.add(Teammanager.clash_spectator);
         for (org.bukkit.scoreboard.Team t : lobbyTeams) {
             for (String entry : new HashSet<>(t.getEntries())) {
                 Player online = plugin.getServer().getPlayerExact(entry);
@@ -828,20 +957,26 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         }
     }
 
+    private boolean isInSpectatorTeam(String playerName) {
+        return Teammanager.clash_spectator != null && Teammanager.clash_spectator.hasEntry(playerName);
+    }
+
     private void removeFromClashTeams(String playerName) {
         if (Teammanager.clash_prepareteam != null) Teammanager.clash_prepareteam.removeEntry(playerName);
         if (Teammanager.clash_red != null) Teammanager.clash_red.removeEntry(playerName);
         if (Teammanager.clash_blue != null) Teammanager.clash_blue.removeEntry(playerName);
+        if (Teammanager.clash_spectator != null) Teammanager.clash_spectator.removeEntry(playerName);
     }
 
     private void moveParticipantsToPrepareTeam(Collection<ClashPlayer> participants) {
         var mainBoard = org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard();
-        for (String teamName : List.of("clash_red", "clash_blue")) {
+        for (String teamName : List.of("clash_red", "clash_blue", "clash_spectator")) {
             var team = mainBoard.getTeam(teamName);
             if (team != null) Teammanager.cleanTeam(team);
         }
         if (Teammanager.clash_red != null) Teammanager.cleanTeam(Teammanager.clash_red);
         if (Teammanager.clash_blue != null) Teammanager.cleanTeam(Teammanager.clash_blue);
+        if (Teammanager.clash_spectator != null) Teammanager.cleanTeam(Teammanager.clash_spectator);
 
         org.bukkit.scoreboard.Team prep = mainBoard.getTeam("clash_prepareteam");
         if (prep == null) prep = Teammanager.clash_prepareteam;
@@ -862,6 +997,15 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
             if (cp.team() == side) c++;
         }
         return c;
+    }
+
+    private List<Player> onlineSpectators() {
+        List<Player> list = new ArrayList<>();
+        for (UUID uid : spectators) {
+            Player p = plugin.getServer().getPlayer(uid);
+            if (p != null && p.isOnline()) list.add(p);
+        }
+        return list;
     }
 
     private List<Player> onlineTeamPlayers(TeamSide side) {

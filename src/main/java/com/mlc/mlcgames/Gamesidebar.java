@@ -109,16 +109,38 @@ public class Gamesidebar {
     public static void setLine(Scoreboard sidebarscoreboard, int line, Component component){
         Team team = sidebarscoreboard.getTeam("team_" + line);
         if (team != null) {
+            if (component == null) {
+                clearLine(sidebarscoreboard, line);
+                return;
+            }
             team.prefix(component);
+            if (objective != null) {
+                objective.getScore("§" + line).setScore(10 - line);
+            }
         }
+    }
+
+    public static void clearLine(Scoreboard sidebarscoreboard, int line){
+        Team team = sidebarscoreboard.getTeam("team_" + line);
+        if (team != null) {
+            team.prefix(Component.empty());
+        }
+        sidebarscoreboard.resetScores("§" + line);
     }
 
     public static void readconfigline(){
            List<?> line = fileConfiguration.getList("scoreboard", lines);
+           if (line == null) {
+               line = lines;
+           }
 
-           for(int i = 1;i <= line.size();i++){
-               String oneline = (String) line.get(i-1);
-               setLine(sidebarscoreboard, i, miniMessage.deserialize(oneline));
+           for(int i = 1; i <= 9; i++){
+               if(i <= line.size() && line.get(i-1) != null){
+                   String oneline = String.valueOf(line.get(i-1));
+                   setLine(sidebarscoreboard, i, miniMessage.deserialize(oneline));
+               } else {
+                   clearLine(sidebarscoreboard, i);
+               }
            }
     }
 }

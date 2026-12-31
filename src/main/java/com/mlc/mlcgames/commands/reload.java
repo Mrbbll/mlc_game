@@ -16,7 +16,7 @@ public class reload implements CommandExecutor {
         instance.reloadConfig();
         fileConfiguration = instance.getConfig();
         configManager.reloadAllConfigs();
-        zombiedayConfiguration = configManager.getConfig("zombieday");
+        zombiedayConfiguration = configManager.getConfig("zombieday.yml");
 
         for(Player player : instance.getServer().getOnlinePlayers()){
             Gamesidebar.showsidebar(player);

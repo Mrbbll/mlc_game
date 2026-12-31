@@ -45,6 +45,9 @@ public final class TeamSelectListener implements Listener {
         } else if (slot == TeamSelectGui.SLOT_BLUE) {
             arena.setLobbyTeamPreference(player, TeamSide.BLUE);
             player.sendMessage(MM.deserialize("<blue>你已选择加入 <bold>蓝队</bold>。</blue>"));
+        } else if (slot == TeamSelectGui.SLOT_SPECTATOR) {
+            arena.setLobbySpectator(player);
+            player.sendMessage(MM.deserialize("<light_purple>你已选择 <bold>旁观模式</bold>（开战后可见双方所有人与全部预览框）。</light_purple>"));
         } else {
             return;
         }

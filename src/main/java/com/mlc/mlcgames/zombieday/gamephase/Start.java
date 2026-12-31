@@ -10,6 +10,7 @@ import com.mlc.mlcgames.zombieday.managers.TurnManager;
 import com.mlc.mlcgames.zombieday.managers.areamanager;
 import com.mlc.mlcgames.zombieday.managers.scoreboard;
 import com.mlc.mlcgames.zombieday.zombie.ZombieLoot;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
@@ -31,19 +32,28 @@ public class Start {
         Zombiedaygame.players = Teammanager.getteamplayer(Teammanager.zombieday_team);
 
         for(Player player : Zombiedaygame.players){
+            if (player.getGameMode() == GameMode.SPECTATOR && player.getSpectatorTarget() != null) {
+                player.setSpectatorTarget(null);
+            }
+            player.setGameMode(GameMode.ADVENTURE);
+            player.clearActivePotionEffects();
             player.teleport(respawnloc);
             player.setRespawnLocation(respawnloc,true);
             player.sendMessage(miniMessage.deserialize("<b><#ff0033>ZOMBIEDAY START..."));
             player.getInventory().clear();
-            player.setHealth(20);
+            player.setFireTicks(0);
+            player.setFallDistance(0);
+            player.setFoodLevel(20);
 //            player.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE,20*99999,0));
             Item.giveitem(player);
             player.setExp(0);
+            player.setLevel(0);
             Objects.requireNonNull(player.getAttribute(Attribute.MAX_HEALTH)).setBaseValue(20);
             Objects.requireNonNull(player.getAttribute(Attribute.MOVEMENT_SPEED)).setBaseValue(0.1);
             Objects.requireNonNull(player.getAttribute(Attribute.BLOCK_BREAK_SPEED)).setBaseValue(1);
             Objects.requireNonNull(player.getAttribute(Attribute.ARMOR)).setBaseValue(0);
             Objects.requireNonNull(player.getAttribute(Attribute.ATTACK_KNOCKBACK)).setBaseValue(0);
+            player.setHealth(20);
             scoreboard.showsidebar(player);
         }
         for(Entity entity : gameworld.getEntities()){

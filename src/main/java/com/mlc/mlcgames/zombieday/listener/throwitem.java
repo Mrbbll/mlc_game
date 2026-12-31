@@ -26,7 +26,7 @@ public class throwitem implements Listener {
             return;
         }
         ItemStack item = event.getItem();
-        if(item == null){
+        if(item == null || !item.hasItemMeta() || item.getItemMeta() == null){
             return;
         }
         if(item.getItemMeta().getPersistentDataContainer().getOrDefault(Item.itemtype, PersistentDataType.STRING,"null").equals("grenade")){

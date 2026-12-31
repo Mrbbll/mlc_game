@@ -1,6 +1,7 @@
 package com.mlc.mlcgames.zombieday.zombie;
 
 import com.destroystokyo.paper.entity.Pathfinder;
+import com.mlc.mlcgames.Teammanager;
 import com.mlc.mlcgames.zombieday.Item;
 import com.mlc.mlcgames.zombieday.Zombiedaygame;
 import io.papermc.paper.threadedregions.scheduler.EntityScheduler;
@@ -48,18 +49,35 @@ public class Spwaner {
 
             //僵尸寻路
             entityScheduler.runAtFixedRate(instance, scheduledTask->{
-                if(zombie.getPathfinder().hasPath()){
-//                    server.broadcast(miniMessage.deserialize("has way"));
+                if(!isstart || !zombie.isValid()){
+                    scheduledTask.cancel();
+                    if (zombie.isValid()) {
+                        zombie.remove();
+                    }
                     return;
                 }
-                if(!isstart){
-                    zombie.remove();
+                if(zombie.getPathfinder().hasPath()){
+                    return;
                 }
-                for(Player player : zombie.getLocation().getNearbyPlayers(80, 80, 80)){
-                    if(player != null&&player.getGameMode()!=GameMode.CREATIVE && player.getGameMode()!= GameMode.SPECTATOR){
-                            zombie.getPathfinder().moveTo(player);
-                        }
+                Player nearest = null;
+                double minDistSq = Double.MAX_VALUE;
+                Location zLoc = zombie.getLocation();
+                for(Player player : zLoc.getNearbyPlayers(80, 80, 80)){
+                    if(player == null || player.isDead()
+                            || player.getGameMode() == GameMode.CREATIVE
+                            || player.getGameMode() == GameMode.SPECTATOR
+                            || !Teammanager.isPlayerInTeam(player, Teammanager.zombieday_team)){
+                        continue;
                     }
+                    double distSq = player.getLocation().distanceSquared(zLoc);
+                    if (distSq < minDistSq) {
+                        minDistSq = distSq;
+                        nearest = player;
+                    }
+                }
+                if (nearest != null) {
+                    zombie.getPathfinder().moveTo(nearest);
+                }
             },null,1,20);
 //            server.getMobGoals().addGoal(zombie,0,new ZombieGoal(zombie,speed));
         }
@@ -144,6 +162,7 @@ public class Spwaner {
             public void run() {
                 if(!isstart){
                     this.cancel();
+                    return;
                 }
 
                 if(count -- > 0){
@@ -160,9 +179,8 @@ public class Spwaner {
     }
 
     public static void spawnrandomzombieinair(int numair, double damage, double health, double speed) {
-
+        if (zombieskylocs == null || zombieskylocs.isEmpty() || numair <= 0) return;
         int n = zombieskylocs.size();
-        if (n == 0 || numair <= 0) return;
 
         // 将 numair 随机分成 n 份
         int[] counts = splitRandomIntAllowZero(numair, n);

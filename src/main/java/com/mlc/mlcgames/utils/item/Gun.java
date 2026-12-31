@@ -37,15 +37,58 @@ public class Gun {
     }
 
     public static boolean isinRefillcooldown(ItemStack item){
-        PersistentDataContainer pdc = item.getItemMeta().getPersistentDataContainer();
+        if (item == null || !item.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta itemMeta = item.getItemMeta();
+        if (itemMeta == null) {
+            return false;
+        }
+        PersistentDataContainer pdc = itemMeta.getPersistentDataContainer();
         return pdc.getOrDefault(refillcooldown,PersistentDataType.LONG,0L) > System.currentTimeMillis();
     }
 
+    public static long getRefillCooldownEnd(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return 0L;
+        }
+        ItemMeta itemMeta = item.getItemMeta();
+        if (itemMeta == null) {
+            return 0L;
+        }
+        return itemMeta.getPersistentDataContainer().getOrDefault(refillcooldown, PersistentDataType.LONG, 0L);
+    }
+
+    public static long setRefillcooldownAndGetEnd(ItemStack item) {
+        if (item == null) {
+            return 0L;
+        }
+        ItemMeta itemMeta = item.getItemMeta();
+        if (itemMeta != null) {
+            PersistentDataContainer pdc = itemMeta.getPersistentDataContainer();
+            long cooldown = pdc.getOrDefault(refilltime, PersistentDataType.LONG, 5000L);
+            long endTime = cooldown + System.currentTimeMillis();
+            pdc.set(refillcooldown, PersistentDataType.LONG, endTime);
+            item.setItemMeta(itemMeta);
+            return endTime;
+        }
+        return 0L;
+    }
 
     public static int getbulletcount(ItemStack gun){
-        return gun.getItemMeta().getPersistentDataContainer().getOrDefault(Item.bulletcountkey, PersistentDataType.INTEGER, 0);
+        if (gun == null || !gun.hasItemMeta()) {
+            return 0;
+        }
+        ItemMeta itemMeta = gun.getItemMeta();
+        if (itemMeta == null) {
+            return 0;
+        }
+        return itemMeta.getPersistentDataContainer().getOrDefault(Item.bulletcountkey, PersistentDataType.INTEGER, 0);
     }
     public static void setbulletcount(ItemStack gun, int bulletcount){
+        if (gun == null) {
+            return;
+        }
         ItemMeta itemMeta = gun.getItemMeta();
         if(itemMeta!=null){
             itemMeta.getPersistentDataContainer().set(Item.bulletcountkey, PersistentDataType.INTEGER, bulletcount);
@@ -53,19 +96,35 @@ public class Gun {
         }
     }
     public static void setmaxbulletcount(ItemStack gun, int maxbulletcount){
+        if (gun == null) {
+            return;
+        }
         ItemMeta itemMeta = gun.getItemMeta();
-        itemMeta.getPersistentDataContainer().set(Item.maxbulletcountkey, PersistentDataType.INTEGER, maxbulletcount);
-        gun.setItemMeta(itemMeta);
+        if (itemMeta != null) {
+            itemMeta.getPersistentDataContainer().set(Item.maxbulletcountkey, PersistentDataType.INTEGER, maxbulletcount);
+            gun.setItemMeta(itemMeta);
+        }
     }
     public static void settypedata(ItemStack gun, String type){
+        if (gun == null) {
+            return;
+        }
         ItemMeta itemMeta = gun.getItemMeta();
-        itemMeta.getPersistentDataContainer().set(Item.itemtype, PersistentDataType.STRING, type);
-        gun.setItemMeta(itemMeta);
-        gun.setItemMeta(itemMeta);
+        if (itemMeta != null) {
+            itemMeta.getPersistentDataContainer().set(Item.itemtype, PersistentDataType.STRING, type);
+            gun.setItemMeta(itemMeta);
+        }
     }
 
     public static int getmaxbulletcount(ItemStack gun) {
-        return gun.getItemMeta().getPersistentDataContainer().getOrDefault(Item.maxbulletcountkey, PersistentDataType.INTEGER, 0);
+        if (gun == null || !gun.hasItemMeta()) {
+            return 0;
+        }
+        ItemMeta itemMeta = gun.getItemMeta();
+        if (itemMeta == null) {
+            return 0;
+        }
+        return itemMeta.getPersistentDataContainer().getOrDefault(Item.maxbulletcountkey, PersistentDataType.INTEGER, 0);
     }
 
     public static int getinvbulletcount(Player player,ItemStack gun) {
@@ -80,37 +139,68 @@ public class Gun {
     }
 
     public static String getneedbullettype(ItemStack gun) {
-        return gun.getItemMeta().getPersistentDataContainer().getOrDefault(Item.needbullettypekey, PersistentDataType.STRING, "normal");
+        if (gun == null || !gun.hasItemMeta()) {
+            return "normal";
+        }
+        ItemMeta itemMeta = gun.getItemMeta();
+        if (itemMeta == null) {
+            return "normal";
+        }
+        return itemMeta.getPersistentDataContainer().getOrDefault(Item.needbullettypekey, PersistentDataType.STRING, "normal");
     }
 
     public static String getbullettype(ItemStack gun) {
-        return gun.getItemMeta().getPersistentDataContainer().getOrDefault(Item.bullettypekey, PersistentDataType.STRING, "null");
+        if (gun == null || !gun.hasItemMeta()) {
+            return "null";
+        }
+        ItemMeta itemMeta = gun.getItemMeta();
+        if (itemMeta == null) {
+            return "null";
+        }
+        return itemMeta.getPersistentDataContainer().getOrDefault(Item.bullettypekey, PersistentDataType.STRING, "null");
     }
 
     public static void removeinvbullet(Player player,int bulletcount,ItemStack gun){
+        if (bulletcount <= 0) {
+            return;
+        }
         String needbullettype = Gun.getneedbullettype(gun);
-        for (ItemStack itemStack : player.getInventory().getContents()) {
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int i = 0; i < contents.length && bulletcount > 0; i++) {
+            ItemStack itemStack = contents[i];
             if (itemStack != null && Gun.getbullettype(itemStack).equals(needbullettype)) {
-                if(itemStack.getAmount()>=bulletcount){
-                    itemStack.setAmount(itemStack.getAmount() - bulletcount);
+                int amount = itemStack.getAmount();
+                if (amount > bulletcount) {
+                    itemStack.setAmount(amount - bulletcount);
+                    player.getInventory().setItem(i, itemStack);
                     return;
-                }else {
-                    itemStack.setAmount(0);
-                    bulletcount-=itemStack.getAmount();
+                } else {
+                    bulletcount -= amount;
+                    player.getInventory().setItem(i, null);
                 }
             }
         }
     }
 
     public static void setneedbullettype(ItemStack gun, String needbullettype) {
+        if (gun == null) {
+            return;
+        }
         ItemMeta itemMeta = gun.getItemMeta();
-        itemMeta.getPersistentDataContainer().set(Item.needbullettypekey, PersistentDataType.STRING, needbullettype);
-        gun.setItemMeta(itemMeta);
+        if (itemMeta != null) {
+            itemMeta.getPersistentDataContainer().set(Item.needbullettypekey, PersistentDataType.STRING, needbullettype);
+            gun.setItemMeta(itemMeta);
+        }
     }
 
     public static void setbullettype(ItemStack gun, String bullettype) {
+        if (gun == null) {
+            return;
+        }
         ItemMeta itemMeta = gun.getItemMeta();
-        itemMeta.getPersistentDataContainer().set(Item.bullettypekey, PersistentDataType.STRING, bullettype);
-        gun.setItemMeta(itemMeta);
+        if (itemMeta != null) {
+            itemMeta.getPersistentDataContainer().set(Item.bullettypekey, PersistentDataType.STRING, bullettype);
+            gun.setItemMeta(itemMeta);
+        }
     }
 }

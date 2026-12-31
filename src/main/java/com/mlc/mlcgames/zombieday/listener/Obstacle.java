@@ -23,11 +23,15 @@ import static com.mlc.mlcgames.zombieday.Zombiedaygame.players;
 public class Obstacle {
 
     public static void ObstaclebreakeventListener(Location location){
+        if (location == null || location.getWorld() == null) {
+            return;
+        }
         BukkitTask breaktask = new BukkitRunnable() {
             @Override
             public void run() {
-                if (!Zombiedaygame.isstart) {
+                if (!Zombiedaygame.isstart || location.getWorld() == null) {
                     this.cancel();
+                    return;
                 }
                 for (Entity entity : location.getWorld().getEntitiesByClasses(Zombie.class)) {
 
@@ -91,11 +95,9 @@ public class Obstacle {
                 int countdown = 0;
                 @Override
                 public void run() {
-                    if(!Zombiedaygame.isstart){
+                    if(!Zombiedaygame.isstart || !player.isOnline()){
                         this.cancel();
-                    }
-                    if(!player.isOnline()){
-                        this.cancel();
+                        return;
                     }
                     if(!player.isSneaking()){
                         countdown=0;
@@ -106,7 +108,12 @@ public class Obstacle {
                         countdown=0;
                         return;
                     }
-                    Location location = player.getLocation().add(player.getEyeLocation().getDirection().setY(0).normalize());
+                    Vector dir = player.getEyeLocation().getDirection().setY(0);
+                    if (dir.lengthSquared() < 1e-6) {
+                        countdown=0;
+                        return;
+                    }
+                    Location location = player.getLocation().add(dir.normalize());
                     Block footblock = location.getBlock();
                     if(footblock.getType()!=Material.AIR){
                         countdown=0;

@@ -51,65 +51,57 @@ public class BulletInv {
         ItemMeta itemMeta2 = mutishotcrossbow.getItemMeta();
         itemMeta2.addEnchant(Enchantment.MULTISHOT,3,true);
         itemMeta2.setUnbreakable(true);
-        itemMeta2.setUnbreakable(true);
         itemMeta2.displayName(miniMessage.deserialize("<!i>多重射击弩"));
         mutishotcrossbow.setItemMeta(itemMeta2);
     }
 
+    private static ItemStack emerald(int amount) {
+        ItemStack stack = Item.emerald.clone();
+        stack.setAmount(amount);
+        return stack;
+    }
+
     public static void init(){
         MerchantRecipe merchantRecipe1 = new MerchantRecipe(Item.handgun,0, 2,false);
-        ItemStack emeraldStack = Item.emerald.clone();
-        emeraldStack.setAmount(64);
-        merchantRecipe1.setIngredients(List.of(emeraldStack,emeraldStack));
+        merchantRecipe1.setIngredients(List.of(emerald(64), emerald(64)));
 
         MerchantRecipe merchantRecipe2 = new MerchantRecipe(Item.rifle,0, 2,false);
-        merchantRecipe2.setIngredients(List.of(emeraldStack,emeraldStack));
+        merchantRecipe2.setIngredients(List.of(emerald(64), emerald(64)));
 
         MerchantRecipe merchantRecipe3 = new MerchantRecipe(Item.shotgun,0, 2,false);
-        merchantRecipe3.setIngredients(List.of(emeraldStack,emeraldStack));
+        merchantRecipe3.setIngredients(List.of(emerald(64), emerald(64)));
 
         MerchantRecipe merchantRecipe4 = new MerchantRecipe(Item.submachine_gun,0, 2,false);
-        merchantRecipe4.setIngredients(List.of(emeraldStack,emeraldStack));
+        merchantRecipe4.setIngredients(List.of(emerald(64), emerald(64)));
 
         MerchantRecipe merchantRecipe5 = new MerchantRecipe(Item.grenade,0, 2,false);
-        merchantRecipe5.setIngredients(List.of(emeraldStack));
+        merchantRecipe5.setIngredients(List.of(emerald(64)));
 
-        emeraldStack.setAmount(32);
         ItemStack bullet = Item.bullet.clone();
         bullet.setAmount(32);
         MerchantRecipe merchantRecipe6 = new MerchantRecipe(bullet,0, 99999,false);
-        merchantRecipe6.setIngredients(List.of(emeraldStack));
+        merchantRecipe6.setIngredients(List.of(emerald(32)));
 
-        emeraldStack.setAmount(8);
         MerchantRecipe merchantRecipe7 = new MerchantRecipe(Item.arrow,0, 99999,false);
-        merchantRecipe7.setIngredients(List.of(emeraldStack));
-
-        emeraldStack.setAmount(64);
-
+        merchantRecipe7.setIngredients(List.of(emerald(8)));
 
         MerchantRecipe merchantRecipe8 = new MerchantRecipe(quickcrossbow,0, 2,false);
-        merchantRecipe8.setIngredients(List.of(emeraldStack));
-
+        merchantRecipe8.setIngredients(List.of(emerald(64)));
 
         MerchantRecipe merchantRecipe9 = new MerchantRecipe(piercingcrossbow,0, 2,false);
-        merchantRecipe9.setIngredients(List.of(emeraldStack,emeraldStack));
-
+        merchantRecipe9.setIngredients(List.of(emerald(64), emerald(64)));
 
         MerchantRecipe merchantRecipe10 = new MerchantRecipe(mutishotcrossbow,0, 2,false);
-        merchantRecipe10.setIngredients(List.of(emeraldStack));
-
-        emeraldStack.setAmount(16);
-
+        merchantRecipe10.setIngredients(List.of(emerald(64)));
 
         MerchantRecipe merchantRecipe11 = new MerchantRecipe(instancedamagearrow,0, 99999,false);
-        merchantRecipe11.setIngredients(List.of(emeraldStack));
+        merchantRecipe11.setIngredients(List.of(emerald(16)));
 
         MerchantRecipe merchantRecipe12 = new MerchantRecipe(Item.howitzer.clone(),0, 999,false);
-        merchantRecipe12.setIngredients(List.of(emeraldStack));
+        merchantRecipe12.setIngredients(List.of(emerald(16)));
 
-        emeraldStack.setAmount(64);
         MerchantRecipe merchantRecipe13 = new MerchantRecipe(Item.bazooka.clone(),0, 999,false);
-        merchantRecipe13.setIngredients(List.of(emeraldStack,emeraldStack));
+        merchantRecipe13.setIngredients(List.of(emerald(64), emerald(64)));
 
 
         merchant.setRecipes(List.of(merchantRecipe1,merchantRecipe2,merchantRecipe3,

@@ -23,14 +23,23 @@ public final class MapTemplate {
     public record ModifiersSpec(double elixirMultiplier, boolean allowRiverJump,
                                 double princessRange, double kingRange,
                                 double princessDamage, int princessIntervalTicks,
-                                double kingDamage, int kingIntervalTicks) {
+                                double kingDamage, int kingIntervalTicks,
+                                double princessBaseHp, double kingBaseHp) {
         public ModifiersSpec(double elixirMultiplier, boolean allowRiverJump) {
-            this(elixirMultiplier, allowRiverJump, 7.5, 7.0, 90.0, 16, 110.0, 20);
+            this(elixirMultiplier, allowRiverJump, 7.5, 7.0, 90.0, 16, 110.0, 20, 2500.0, 4200.0);
         }
 
         public ModifiersSpec(double elixirMultiplier, boolean allowRiverJump,
                              double princessRange, double kingRange) {
-            this(elixirMultiplier, allowRiverJump, princessRange, kingRange, 90.0, 16, 110.0, 20);
+            this(elixirMultiplier, allowRiverJump, princessRange, kingRange, 90.0, 16, 110.0, 20, 2500.0, 4200.0);
+        }
+
+        public ModifiersSpec(double elixirMultiplier, boolean allowRiverJump,
+                             double princessRange, double kingRange,
+                             double princessDamage, int princessIntervalTicks,
+                             double kingDamage, int kingIntervalTicks) {
+            this(elixirMultiplier, allowRiverJump, princessRange, kingRange,
+                    princessDamage, princessIntervalTicks, kingDamage, kingIntervalTicks, 2500.0, 4200.0);
         }
     }
 
@@ -40,7 +49,9 @@ public final class MapTemplate {
         public boolean crosses(double a, double b) {
             double min = Math.min(a, b);
             double max = Math.max(a, b);
-            return min <= center - halfWidth && max >= center + halfWidth;
+            // 只要连线穿过河道中线或完整跨越河道带，均视为需要过桥（防止敌人在河边/河内时无视河流）
+            return (min < center && max > center)
+                    || (min <= center - halfWidth && max >= center + halfWidth);
         }
 
         public double coord(double x, double z) {

@@ -18,14 +18,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 准备阶段队伍选择菜单：红队 / 随机分队 / 蓝队。
+ * 准备阶段队伍选择菜单：红队 / 随机分队 / 蓝队 / 旁观模式。
  * 任一玩家切换队伍或进退准备状态时，实时刷新所有打开该界面的玩家视图。
  */
 public final class TeamSelectGui {
     private static final MiniMessage MM = MiniMessage.miniMessage();
-    public static final int SLOT_RED = 11;
-    public static final int SLOT_RANDOM = 13;
-    public static final int SLOT_BLUE = 15;
+    public static final int SLOT_RED = 10;
+    public static final int SLOT_RANDOM = 12;
+    public static final int SLOT_BLUE = 14;
+    public static final int SLOT_SPECTATOR = 16;
 
     public static final class TeamSelectHolder implements InventoryHolder {
         @Override
@@ -49,34 +50,47 @@ public final class TeamSelectGui {
         bg.setData(DataComponentTypes.ITEM_NAME, noItalic("<dark_gray> </dark_gray>"));
         for (int s = 0; s < inv.getSize(); s++) inv.setItem(s, bg);
 
-        TeamSide current = arena.lobbyTeamPreference(player);
+        boolean isSpec = arena.isLobbySpectator(player);
+        TeamSide current = isSpec ? null : arena.lobbyTeamPreference(player);
         List<String> redNames = arena.lobbyTeamNames(TeamSide.RED);
         List<String> randomNames = arena.lobbyTeamNames(null);
         List<String> blueNames = arena.lobbyTeamNames(TeamSide.BLUE);
+        List<String> specNames = arena.lobbySpectatorNames();
 
         inv.setItem(SLOT_RED, buildTeamItem(
                 Material.RED_WOOL,
                 "<red><bold>加入红队</bold></red>",
                 "clash_red",
                 redNames,
-                current == TeamSide.RED,
-                "<gray>与红队并肩作战</gray>"
+                !isSpec && current == TeamSide.RED,
+                List.of("<gray>与红队并肩作战</gray>")
         ));
         inv.setItem(SLOT_RANDOM, buildTeamItem(
                 Material.WHITE_WOOL,
                 "<yellow><bold>随机分队</bold></yellow>",
                 "clash_prepareteam",
                 randomNames,
-                current == null,
-                "<gray>开战时自动均衡补位到人数较少的队伍</gray>"
+                !isSpec && current == null,
+                List.of("<gray>开战时自动均衡补位到人数较少的队伍</gray>")
         ));
         inv.setItem(SLOT_BLUE, buildTeamItem(
                 Material.BLUE_WOOL,
                 "<blue><bold>加入蓝队</bold></blue>",
                 "clash_blue",
                 blueNames,
-                current == TeamSide.BLUE,
-                "<gray>与蓝队并肩作战</gray>"
+                !isSpec && current == TeamSide.BLUE,
+                List.of("<gray>与蓝队并肩作战</gray>")
+        ));
+        inv.setItem(SLOT_SPECTATOR, buildTeamItem(
+                Material.ENDER_EYE,
+                "<light_purple><bold>旁观模式</bold></light_purple>",
+                "clash_spectator",
+                specNames,
+                isSpec,
+                List.of(
+                        "<gray>可看到红蓝双方所有人与全部预览框</gray>",
+                        "<gray>双方玩家也能看到你，实时同步对局进度</gray>"
+                )
         ));
     }
 
@@ -90,7 +104,7 @@ public final class TeamSelectGui {
     }
 
     private static ItemStack buildTeamItem(Material mat, String title, String sbTeam,
-                                           List<String> members, boolean selected, String desc) {
+                                           List<String> members, boolean selected, List<String> descs) {
         ItemStack item = new ItemStack(mat);
         item.setData(DataComponentTypes.ITEM_NAME, noItalic(title));
         item.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, selected);
@@ -98,7 +112,7 @@ public final class TeamSelectGui {
         item.setAmount(Math.max(1, Math.min(99, members.size())));
 
         List<Component> lore = new ArrayList<>();
-        lore.add(noItalic(desc));
+        for (String d : descs) lore.add(noItalic(d));
         lore.add(noItalic("<gray>对应队伍: <white>" + sbTeam + "</white></gray>"));
         lore.add(noItalic("<yellow>当前人数: <white>" + members.size() + "</white></yellow>"));
         if (!members.isEmpty()) {

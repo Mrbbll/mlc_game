@@ -32,14 +32,27 @@ public class GunShot {
     static NamespacedKey rangekey = new NamespacedKey(instance,"exploderange");
     //获取是否在冷却
     public static boolean isincooldown(ItemStack item){
-        PersistentDataContainer pdc = item.getItemMeta().getPersistentDataContainer();
+        if (item == null || !item.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta itemMeta = item.getItemMeta();
+        if (itemMeta == null) {
+            return false;
+        }
+        PersistentDataContainer pdc = itemMeta.getPersistentDataContainer();
         return pdc.getOrDefault(cooldownkey,PersistentDataType.LONG,0L) > System.currentTimeMillis();
     }
 
 
     //冷却
     public static void setcooldown(ItemStack item, long cooldown){
+        if (item == null) {
+            return;
+        }
         ItemMeta itemMeta = item.getItemMeta();
+        if (itemMeta == null) {
+            return;
+        }
         PersistentDataContainer pdc = itemMeta.getPersistentDataContainer();
         pdc.set(cooldownkey, PersistentDataType.LONG,cooldown + System.currentTimeMillis());
         item.setItemMeta(itemMeta);
@@ -50,16 +63,18 @@ public class GunShot {
         Location eye  = player.getEyeLocation();
         Vector direction = eye.getDirection();
         World world = player.getWorld();
-        var result = world.rayTraceEntities(
+        var result = world.rayTrace(
                 eye,
                 direction,
                 30,
+                FluidCollisionMode.NEVER,
+                true,
                 0.0, // 实体边界扩展，0 表示精确碰撞箱
-                entity -> !entity.equals(player) && entity instanceof LivingEntity // 只关心活体
+                entity -> !entity.equals(player) && entity instanceof LivingEntity && !(entity instanceof Player) // 排除玩家并防止穿墙
         );
         Gunparticle.lineGunshotparticle(eye,result);
         world.playSound(eye, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 3,0.5f);
-        if (result != null && result.getHitEntity() instanceof LivingEntity hitentity&& !(result.getHitEntity() instanceof Player)) {
+        if (result != null && result.getHitEntity() instanceof LivingEntity hitentity) {
 //            server.broadcast(Component.text("hit"));
             hurtevet(hitentity,damage,player);
         }
@@ -71,6 +86,10 @@ public class GunShot {
         Snowball rocket = player.launchProjectile(Snowball.class,direction.clone().multiply(3));
         EntityScheduler scheduler = rocket.getScheduler();
         scheduler.runAtFixedRate(instance,scheduledTask -> {
+            if (!rocket.isValid()) {
+                scheduledTask.cancel();
+                return;
+            }
             Gunparticle.lineexplodeparticle(rocket.getLocation());
         },null,1,1);
         PersistentDataContainer pdc = rocket.getPersistentDataContainer();
@@ -97,12 +116,14 @@ public class GunShot {
             // 生成随机散射方向
             Vector pelletDir = getScatteredDirectionHorizontal(baseDirection, spreadAngleDegrees, random);
 
-            var result = player.getWorld().rayTraceEntities(
+            var result = player.getWorld().rayTrace(
                     eye,
                     pelletDir,
                     maxRange,
+                    FluidCollisionMode.NEVER,
+                    true,
                     0.0, // 精确碰撞箱
-                    entity -> !entity.equals(player) && entity instanceof LivingEntity
+                    entity -> !entity.equals(player) && entity instanceof LivingEntity && !(entity instanceof Player)
             );
 
             if (result != null && result.getHitEntity() instanceof LivingEntity hitEntity) {

@@ -31,4 +31,7 @@ public class Zombiedaygame {
     public static Location arealoc3;
     public static Location arealoc4;
     public static int requirekeynum =1;
+    public static int maxTurns = 30;
+    public static double zombieDamageMultiplier = 1.0;
+    public static double zombieHealthMultiplier = 1.0;
 }

@@ -1,0 +1,145 @@
+# 沙子游戏（Sand Game）配置文件
+# 修改后可使用 /sandgame reload 热重载（建议在对局未开始时重载）
+
+settings:
+  # 每轮补给刷新倒计时（秒）
+  countdown: 30
+  # 开局时每队初始沙子数量
+  initial_sand: 10
+  # 开局前准备倒计时（秒，设为 0 则立即开局）
+  start_countdown_seconds: 3
+  # 每队最少开局人数（管理员可使用 /sandgame start force 强制开局）
+  min_players_per_team: 1
+  # 开局时自动将准备区玩家均衡分配到两队
+  auto_balance_on_start: true
+
+  # 经济与奖励
+  income_per_second: 5
+  emerald_value: 50
+  kill_reward: 100
+  deliver_reward_per_sand: 30
+  steal_reward: 50
+
+  # 偷沙与交沙
+  # 偷沙需要持续站立的 tick 数（20 tick = 1 秒）
+  steal_ticks: 60
+  # 偷沙检测频率（tick，建议 4 或 5，避免每 tick 刷屏卡顿）
+  steal_check_interval_ticks: 5
+  # 沙库互动半径（格）
+  sand_base_radius: 2.0
+  # 道具生成点未拾取检测半径（格）
+  item_spawn_check_radius: 2.0
+  # 偷沙警报发送冷却（毫秒，防止重复刷屏）
+  steal_alert_cooldown_ms: 4000
+  # 沙子低于等于该数量时触发危机提醒
+  low_sand_threshold: 3
+
+  # 战斗与复活
+  respawn_seconds: 5
+  respawn_protection_seconds: 2
+  drop_sand_on_death: true
+  keep_base_items_on_death: true
+  invis_break_on_attack: true
+  invis_break_on_damaged: true
+  # 玩家在沙子游戏中免疫摔落伤害（不修改全局 gamerule）
+  disable_fall_damage: true
+
+  # 商店与设备
+  allow_shop_command_in_game: false
+  max_devices_per_team: 6
+  coin_gen_interval: 3
+  coin_gen_fast_interval: 1
+  sand_gen_interval: 30
+  tower_range: 5.0
+  tower_interval: 2
+  tower_damage: 7.0
+  tower_upgraded_damage: 14.0
+  bomb_radius: 3.5
+  bomb_friendly_fire: false
+  # 炸弹没有命中任何目标设备时是否保留不消耗
+  bomb_require_target: true
+  # 是否允许在准备区/游戏中右键投掷器打开选队菜单
+  dropper_opens_team_menu: true
+
+prices:
+  sand: 1000
+  stonesword: 300
+  ironsword: 600
+  diamondsword: 1100
+  knockbackstick: 450
+  beef: 50
+  cobweb: 150
+  bow: 300
+  flamebow: 850
+  crossbow: 550
+  arrow: 10
+  goldenapple: 150
+  iron_chestplate: 200
+  iron_leggings: 180
+  iron_boots: 150
+  invispotion: 300
+  speedpotion: 300
+  jumppotion: 300
+  regenpotion: 300
+  endpeal: 1000
+  coingen: 300
+  coingenfast: 300
+  bomb: 300
+  tower: 300
+  towerdmg: 300
+  towerarmor: 100
+  sandgen: 2000
+
+messages:
+  prefix: "<dark_gray>[<#e6c35c>沙子游戏<dark_gray>] <reset>"
+  game_start: "<green><b>对局开始！</b> <gray>保卫己方沙库，抢夺中央沙子或潜入敌营偷沙！"
+  game_start_countdown: "<yellow>对局将在 <b><seconds></b> 秒后开始…"
+  game_rules: "<gold>玩法速览：<gray>右键木桶打开商店 | 踩入敌方沙库偷沙 | 带沙回己方沙库加分 | 沙子归零判负"
+  end_team_1: "<red><b>红队胜利！</b> <gray>蓝队沙库已耗尽。"
+  end_team_2: "<blue><b>蓝队胜利！</b> <gray>红队沙库已耗尽。"
+  end_draw: "<yellow><b>平局！</b> <gray>双方沙库同时耗尽。"
+  end_force: "<gray><b>对局已结束</b> <dark_gray>（管理员终止）"
+  end_mvp: "<gold><b>MVP：</b><yellow><player> <gray>（击杀 <kills> | 交沙 <delivered> | 偷沙 <stolen>）"
+  end_summary: "<gray>本场时长：<white><duration> <dark_gray>| <red>红队沙：<red><team1_sand> <dark_gray>| <blue>蓝队沙：<blue><team2_sand>"
+
+  shop_success: "<green>购买成功！<white><item> <dark_gray>(-<price> 金币，剩余 <yellow><balance><dark_gray>)"
+  shop_fail: "<red>金币不足！<gray>需要 <yellow><price><gray> 金币，还差 <red><missing><gray> 金币。"
+
+  sand_spawn: "<gold><b>中央沙堆已刷新！</b> <gray>快去抢夺沙子与补给！"
+  item_spawn: "<aqua><b>道具补给已刷新！</b> <gray><point> 出现了 <white><b><item></b><gray>，快去拾取！"
+  wave_countdown: "<yellow>下一波补给将在 <b><seconds></b> 秒后刷新…"
+  low_sand_alert: "<red><b>警报！</b> <team><red>的沙子仅剩 <b><count></b> 个！"
+
+  team_join_1: "<green>你已加入 <red><b>红队</b> <gray>（当前 <count> 人）"
+  team_join_2: "<green>你已加入 <blue><b>蓝队</b> <gray>（当前 <count> 人）"
+  team_leave: "<yellow>你已离开沙子游戏。"
+  team_join_prepare: "<green>你已进入沙子游戏准备区，右键<white>投掷器<green>或使用 <yellow>/sandgame team <green>选择队伍！"
+
+  team_1_sand_bring: "<red><b><player></b> <gray>为红队带回 <yellow><b><amount></b> <gray>个沙子！（当前共 <red><b><count></b><gray>）"
+  team_2_sand_bring: "<blue><b><player></b> <gray>为蓝队带回 <yellow><b><amount></b> <gray>个沙子！（当前共 <blue><b><count></b><gray>）"
+  team_1_sand_steal: "<blue><b><player></b> <gray>偷走了 <red>红队 <gray>的 1 个沙子！（红队剩余 <red><b><count></b><gray>）"
+  team_2_sand_steal: "<red><b><player></b> <gray>偷走了 <blue>蓝队 <gray>的 1 个沙子！（蓝队剩余 <blue><b><count></b><gray>）"
+  steal_alert_team_1: "<red><b>[警报]</b> <yellow>敌方正在偷取红队沙子！快回防！"
+  steal_alert_team_2: "<red><b>[警报]</b> <yellow>敌方正在偷取蓝队沙子！快回防！"
+
+  kill_broadcast: "<killer> <gray>击败了 <victim><gray>！（+<reward> 金币）"
+  kill_by_tower: "<victim> <gray>被 <team><gray>的防御塔击倒了！"
+  kill_by_void: "<victim> <gray>跌入了虚空！"
+  respawn_title: "<red><b>你已阵亡</b>"
+  respawn_subtitle: "<yellow><seconds> 秒后复活"
+  respawn_done: "<green>已复活！获得 <seconds> 秒保护。"
+
+  device_placed: "<green>已放置 <white><item><green>！"
+  device_limit: "<red>本队设备已达上限（<count> 个）！"
+  device_no_space: "<red>这里空间不足或已有其他设备，无法放置。"
+  device_not_found: "<red>附近没有可升级的设备。"
+  device_not_owner: "<red>只能升级己方队伍的设备！"
+  device_wrong_type_speed: "<red>速度插件只能用于金币生成器！"
+  device_wrong_type_attack: "<red>攻击插件只能用于防御塔！"
+  device_already_upgraded: "<red>该设备已安装此升级插件。"
+  device_upgraded_speed: "<green>金币生成器已加速！（每 <seconds> 秒产出 1 绿宝石）"
+  device_upgraded_attack: "<green>防御塔攻击已强化！（伤害 <amount>）"
+  device_upgraded_armor: "<green>设备已获得护甲！（可抵挡 1 次炸弹）"
+  bomb_no_target: "<red>3.5 格内没有可拆除的敌方设备，炸弹未消耗。"
+  bomb_armor_blocked: "<yellow>护甲抵挡了炸弹爆炸！"
+  bomb_destroyed: "<green>炸弹成功摧毁了 <yellow><count> <green>个设备！"

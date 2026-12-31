@@ -1,87 +1,181 @@
 package com.mlc.mlcgames.sandgame.gamephase;
 
-import com.mlc.mlcgames.Gamesidebar;
 import com.mlc.mlcgames.Teammanager;
 import com.mlc.mlcgames.sandgame.Sandgame;
+import com.mlc.mlcgames.sandgame.config.SandgameConfig;
+import com.mlc.mlcgames.sandgame.core.SandgameRules;
 import com.mlc.mlcgames.sandgame.managers.Bossbarmanager;
 import com.mlc.mlcgames.sandgame.managers.DeviceManager;
+import com.mlc.mlcgames.sandgame.managers.Sidebarmanager;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Color;
+import org.bukkit.FireworkEffect;
 import org.bukkit.GameMode;
-import org.bukkit.GameRules;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
-import org.bukkit.entity.Entity;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
+import org.bukkit.inventory.meta.FireworkMeta;
 
-import java.util.Objects;
+import java.time.Duration;
+import java.util.UUID;
 
 import static com.mlc.mlcgames.Mlcgames.instance;
 import static com.mlc.mlcgames.Mlcgames.miniMessage;
 
 public class end {
-    private static Component end_msg = miniMessage.deserialize("<gray>游戏结束");
 
-    public static void endgame_with_winner(int winner){
-        if(winner==1){
-            end_msg = Sandgame.end_msg_1;
-        }else if(winner==2){
-            end_msg = Sandgame.end_msg_2;
-        }else{
-            end_msg = Sandgame.end_msg_3;
-        }
-        endgame();
+    private static Component end_msg = Component.empty();
+
+    public static void endgame_with_winner(int winner) {
+        Sandgame.lastWinner = winner;
+        end_msg = switch (winner) {
+            case 1 -> Sandgame.config.prefixed("end_team_1");
+            case 2 -> Sandgame.config.prefixed("end_team_2");
+            case 3 -> Sandgame.config.prefixed("end_draw");
+            default -> Sandgame.config.prefixed("end_force");
+        };
+        endgame(true, false);
     }
 
-    public static void endgame(){
-        for(Player player: Teammanager.getteamplayer(Teammanager.sandgame_team_1)){
-            endplayergame(player);
+    public static void endgame() {
+        Sandgame.lastWinner = 0;
+        end_msg = Sandgame.config.prefixed("end_force");
+        endgame(true, false);
+    }
+
+    public static void endgame(boolean broadcastSummary, boolean immediate) {
+        Sandgame.phase = Sandgame.Phase.ENDING;
+        Sandgame.isstart = false;
+
+        // 取消全部调度器任务（修复原先未取消 StealTimer / 复活倒计时的泄漏）
+        Sandgame.cancelStartCountdown();
+        Sandgame.cancelAllRespawnTasks();
+        if (Sandgame.timer != null) {
+            Sandgame.timer.cancel();
+            Sandgame.timer = null;
         }
-        for(Player player: Teammanager.getteamplayer(Teammanager.sandgame_team_2)){
-            endplayergame(player);
+        if (Sandgame.stealtimer != null) {
+            Sandgame.stealtimer.cancel();
+            Sandgame.stealtimer = null;
         }
-        Player top = Sandgame.getTopKiller();
-        if (top != null) {
-           instance.getServer().broadcast(miniMessage.deserialize("<gold>MVP：" + top.getName()
-                    + "（击杀 " + Sandgame.player_kill_count.get(top) + " 人）"));
-        }
-        Sandgame.isstart=false;
-        Sandgame.countdown=30;
-        // 清理场上设备（生成器/塔展示实体）
-        DeviceManager.cleanup();
-        //清理掉落物和箭
-        for(Entity entity: Objects.requireNonNull(instance.getServer().getWorld("world")).getEntities()){
-            if(entity instanceof org.bukkit.entity.Arrow){
-                entity.remove();
-            }
-            else if(entity instanceof org.bukkit.entity.Item){
-                entity.remove();
+
+        // 重置追踪器与临时状态
+        Sandgame.stealTracker1.reset();
+        Sandgame.stealTracker2.reset();
+        Sandgame.spawnProtectionUntilMs.clear();
+        Sandgame.lastTowerHitByTeam.clear();
+        Sandgame.lastTowerTeamId.clear();
+
+        String duration = SandgameRules.formatDuration(Sandgame.elapsedSeconds());
+        UUID mvpUuid = Sandgame.stats.getMvp();
+
+        if (broadcastSummary) {
+            instance.getServer().broadcast(end_msg);
+            instance.getServer().broadcast(Sandgame.config.prefixed("end_summary",
+                    SandgameConfig.unparsed("duration", duration),
+                    SandgameConfig.unparsed("team1_sand", Sandgame.team_1_sand_count),
+                    SandgameConfig.unparsed("team2_sand", Sandgame.team_2_sand_count)));
+            if (mvpUuid != null) {
+                instance.getServer().broadcast(Sandgame.config.prefixed("end_mvp",
+                        SandgameConfig.unparsed("player", Sandgame.stats.getName(mvpUuid)),
+                        SandgameConfig.unparsed("kills", Sandgame.stats.getKills(mvpUuid)),
+                        SandgameConfig.unparsed("delivered", Sandgame.stats.getSandDelivered(mvpUuid)),
+                        SandgameConfig.unparsed("stolen", Sandgame.stats.getSandStolen(mvpUuid))));
             }
         }
 
-        for(Block block: Sandgame.player_placed_blocks){
+        int winner = Sandgame.lastWinner;
+        for (Player player : Sandgame.getSandgamePlayer()) {
+            endPlayerGame(player, winner, immediate);
+        }
+
+        // 清理场地设备、全息文字、玩家放置的蜘蛛网，以及仅由沙子游戏追踪的掉落物和箭矢
+        DeviceManager.cleanup();
+        Sandgame.clearArenaHolograms();
+        Sandgame.removeTrackedEntities();
+
+        for (Block block : Sandgame.player_placed_blocks) {
             block.setType(Material.AIR);
         }
         Sandgame.player_placed_blocks.clear();
 
-        // 未开赛就 /sandgame end 时 timer 为 null
-        if (Sandgame.timer != null) {
-            Sandgame.timer.cancel();
-        }
-        Gamesidebar.readconfigline();
+        Bossbarmanager.hideAll();
+        Sidebarmanager.restoreLobbySidebar();
         HandlerList.unregisterAll(Sandgame.sandGameListener);
-        Objects.requireNonNull(instance.getServer().getWorld("world")).setGameRule(GameRules.FALL_DAMAGE,true);
+
+        // 重置为待准备状态，保留当前队伍以便快速再开一局，若无人则为 IDLE
+        Sandgame.countdown = Sandgame.config.countdown;
+        Sandgame.matchStartTimeMs = 0L;
+        Sandgame.phase = Sandgame.hasParticipants() ? Sandgame.Phase.PREPARING : Sandgame.Phase.IDLE;
     }
 
-    private static void endplayergame(Player player){
-        player.setRespawnLocation(Sandgame.ready_loc,true);
-        player.sendMessage(end_msg);
+    private static void endPlayerGame(Player player, int winner, boolean immediate) {
+        int playerTeam = Sandgame.getTeamId(player);
+        Location ready = (Sandgame.ready_loc != null && Sandgame.ready_loc.getWorld() != null)
+                ? Sandgame.ready_loc
+                : Sandgame.defaultWorld().getSpawnLocation();
+
+        player.closeInventory();
+        player.setRespawnLocation(ready, true);
         player.getInventory().clear();
-        player.playSound(player, Sound.ENTITY_CAMEL_DEATH, 1.0f, 1.0f);
-        // 恢复生存模式（start 时设为了冒险模式）
-        player.setGameMode(GameMode.ADVENTURE);
-        player.teleportAsync(Sandgame.ready_loc);
-        player.hideBossBar(Bossbarmanager.bossBar);
+        player.clearActivePotionEffects();
+        var maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+        player.setHealth(maxHealth != null ? maxHealth.getValue() : 20.0);
+        player.setFoodLevel(20);
+        player.setSaturation(10.0f);
+        player.setFireTicks(0);
+        player.setFallDistance(0);
+        // 修复原注释“恢复生存模式”但实际设成 ADVENTURE 的 Bug
+        player.setGameMode(GameMode.SURVIVAL);
+        Bossbarmanager.hideFor(player);
+
+        if (immediate) {
+            player.teleport(ready);
+        } else {
+            player.teleport(ready);
+            boolean isWin = (winner == 1 && playerTeam == 1) || (winner == 2 && playerTeam == 2);
+            String titleStr = switch (winner) {
+                case 1 -> playerTeam == 1 ? "<gold><b>胜利！</b>" : "<red><b>战败</b>";
+                case 2 -> playerTeam == 2 ? "<gold><b>胜利！</b>" : "<red><b>战败</b>";
+                case 3 -> "<yellow><b>平局</b>";
+                default -> "<gray><b>对局结束</b>";
+            };
+            String subStr = switch (winner) {
+                case 1 -> "<red>红队</red> <gray>赢得了本场对局";
+                case 2 -> "<blue>蓝队</blue> <gray>赢得了本场对局";
+                case 3 -> "<gray>双方势均力敌";
+                default -> "<gray>管理员已终止本局";
+            };
+            player.showTitle(Title.title(
+                    miniMessage.deserialize(titleStr),
+                    miniMessage.deserialize(subStr),
+                    Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2500), Duration.ofMillis(600))
+            ));
+            player.playSound(player.getLocation(),
+                    isWin ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_VILLAGER_NO,
+                    0.9f, isWin ? 1.1f : 0.9f);
+            if (isWin && ready.getWorld() != null) {
+                spawnCelebrationFirework(ready, playerTeam == 1 ? Color.RED : Color.BLUE);
+            }
+        }
+    }
+
+    private static void spawnCelebrationFirework(Location loc, Color color) {
+        loc.getWorld().spawn(loc.clone().add(0, 1.0, 0), Firework.class, fw -> {
+            FireworkMeta meta = fw.getFireworkMeta();
+            meta.addEffect(FireworkEffect.builder()
+                    .with(FireworkEffect.Type.BALL_LARGE)
+                    .withColor(color, Color.YELLOW)
+                    .withFlicker()
+                    .build());
+            meta.setPower(1);
+            fw.setFireworkMeta(meta);
+        });
     }
 }

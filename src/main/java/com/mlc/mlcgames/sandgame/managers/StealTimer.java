@@ -2,87 +2,196 @@ package com.mlc.mlcgames.sandgame.managers;
 
 import com.mlc.mlcgames.Teammanager;
 import com.mlc.mlcgames.sandgame.Sandgame;
+import com.mlc.mlcgames.sandgame.config.SandgameConfig;
+import com.mlc.mlcgames.sandgame.core.SandgameRules;
+import com.mlc.mlcgames.sandgame.core.StealProgressTracker;
 import com.mlc.mlcgames.sandgame.gamephase.end;
 import com.mlc.mlcgames.sandgame.items.itemmanager;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 
-import java.util.HashMap;
 import java.util.Map;
 
 import static com.mlc.mlcgames.Mlcgames.instance;
+import static com.mlc.mlcgames.Mlcgames.miniMessage;
 
-
+/**
+ * 交沙与偷沙高频检测器（默认每 5 tick = 4Hz 运行一次）：
+ * - 修复原版每 1 tick 刷新侧边栏和播尖锐音效的严重性能/体验问题
+ * - 使用 StealProgressTracker 防止离开残留进度瞬偷
+ * - 提供清晰的进度条、升调音效、粒子提示与被偷队警报
+ */
 public class StealTimer extends BukkitRunnable {
-    Map<Player,Integer> steal_time_map = new HashMap<>();
-    Player team_1_steal_player = null;
-    Player team_2_steal_player = null;
-    int remaintime_1 = 60;
-    int remaintime_2 = 60;
+
+    private final int stepTicks;
+
+    public StealTimer() {
+        this.stepTicks = Math.max(1, Sandgame.config.stealCheckIntervalTicks);
+    }
+
     @Override
     public void run() {
-        if(!Sandgame.isstart){
+        if (!Sandgame.isstart) {
             this.cancel();
+            return;
         }
-        Sidebarmanager.updatesidebar();
-        for(Player player : Sandgame.team_1_sand_loc.getNearbyPlayers(1.5)){
-            if(!Teammanager.isPlayerInTeam(player,Teammanager.sandgame_team_2)){
-                continue;
-            }
-            if(!player.getGameMode().equals(GameMode.ADVENTURE)){
-                continue;
-            }
-            if (player == team_1_steal_player){
-                remaintime_1 = steal_time_map.getOrDefault(player,60)-1;
-                if(remaintime_1 <= 0){
-                    remaintime_1 = 60;
-                    Sandgame.team_1_sand_count--;
-                    player.give(itemmanager.sand);
-                    instance.getServer().broadcast(Sandgame.team_1_sand_steal_msg);
-                    if(Sandgame.team_1_sand_count==0){
-                        end.endgame_with_winner(2);
-                        break;
-                    }
 
-                }
-                player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 2.0f);
-                steal_time_map.put(player,remaintime_1);
-            }else{
-                remaintime_1 = 60-1;
-                player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 2.0f);
-                team_1_steal_player=player;
-                steal_time_map.put(player,remaintime_1);
-            }
+        // 先检测己方交沙（响应比 1s Timer 更快更丝滑）
+        checkDeliver(1);
+        checkDeliver(2);
+
+        // 检测偷沙（红队沙库被蓝队偷、蓝队沙库被红队偷）
+        if (checkSteal(1, 2, Sandgame.stealTracker1)) {
+            return;
         }
-        for(Player player : Sandgame.team_2_sand_loc.getNearbyPlayers(1.5)){
-            if(!Teammanager.isPlayerInTeam(player,Teammanager.sandgame_team_1)){
+        checkSteal(2, 1, Sandgame.stealTracker2);
+    }
+
+    private void checkDeliver(int teamId) {
+        Location baseLoc = Sandgame.getTeamSandLocation(teamId);
+        if (baseLoc == null || baseLoc.getWorld() == null) return;
+        double radius = Sandgame.config.sandBaseRadius;
+
+        for (Player player : baseLoc.getNearbyPlayers(radius)) {
+            if (Sandgame.getTeamId(player) != teamId || player.getGameMode() != GameMode.ADVENTURE) {
                 continue;
             }
-            if(!player.getGameMode().equals(GameMode.ADVENTURE)){
+            int delivered = consumeAllSand(player);
+            if (delivered <= 0) continue;
+
+            Sandgame.addTeamSand(teamId, delivered);
+            Sandgame.stats.recordSandDelivered(player.getUniqueId(), player.getName(), delivered);
+            int reward = delivered * Sandgame.config.deliverRewardPerSand;
+            if (reward > 0) {
+                Sandgame.stats.addMoney(player.getUniqueId(), reward);
+            }
+
+            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.6f);
+            baseLoc.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, baseLoc.clone().add(0, 1.0, 0), 18, 0.4, 0.4, 0.4, 0.05);
+
+            String msgKey = teamId == 1 ? "team_1_sand_bring" : "team_2_sand_bring";
+            instance.getServer().broadcast(Sandgame.config.prefixed(msgKey,
+                    SandgameConfig.unparsed("player", player.getName()),
+                    SandgameConfig.unparsed("amount", delivered),
+                    SandgameConfig.unparsed("count", Sandgame.getTeamSandCount(teamId))));
+
+            Timer.updateHolograms();
+            Bossbarmanager.updateBossBar();
+            Sidebarmanager.updatesidebar();
+        }
+    }
+
+    private boolean checkSteal(int targetTeamId, int thiefTeamId, StealProgressTracker tracker) {
+        Location baseLoc = Sandgame.getTeamSandLocation(targetTeamId);
+        if (baseLoc == null || baseLoc.getWorld() == null) {
+            tracker.reset();
+            return false;
+        }
+        double radius = Sandgame.config.sandBaseRadius;
+
+        // 选择当前站在沙库内最合适的敌方存活玩家（优先延续当前正在偷沙的玩家）
+        Player candidate = null;
+        for (Player player : baseLoc.getNearbyPlayers(radius)) {
+            if (Sandgame.getTeamId(player) != thiefTeamId || player.getGameMode() != GameMode.ADVENTURE) {
                 continue;
             }
-            if (player == team_2_steal_player){
-                remaintime_2 = steal_time_map.getOrDefault(player,60)-1;
-                if(remaintime_2 <= 0){
-                    remaintime_2 = 60;
-                    Sandgame.team_2_sand_count--;
-                    player.give(itemmanager.sand);
-                    instance.getServer().broadcast(Sandgame.team_2_sand_steal_msg);
-                    if(Sandgame.team_2_sand_count==0){
-                        end.endgame_with_winner(1);
-                        break;
-                    }
-                }
-                player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 2.0f);
-                steal_time_map.put(player,remaintime_2);
-            }else{
-                remaintime_2 = 60-1;
-                team_2_steal_player=player;
-                player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 2.0f);
-                steal_time_map.put(player,remaintime_2);
+            if (player.getUniqueId().equals(tracker.getActiveThief())) {
+                candidate = player;
+                break;
+            }
+            if (candidate == null) {
+                candidate = player;
             }
         }
+
+        long now = System.currentTimeMillis();
+        StealProgressTracker.StealTickResult res = tracker.tick(
+                candidate == null ? null : candidate.getUniqueId(),
+                stepTicks,
+                Sandgame.config.stealTicks,
+                now,
+                Sandgame.config.stealAlertCooldownMs
+        );
+
+        if (res.cancelled()) {
+            Sidebarmanager.updatesidebar();
+            return false;
+        }
+        if (!res.active() || candidate == null) {
+            return false;
+        }
+
+        if (res.shouldAlertDefenders()) {
+            String alertKey = targetTeamId == 1 ? "steal_alert_team_1" : "steal_alert_team_2";
+            var defenders = Teammanager.getteamplayer(targetTeamId == 1 ? Teammanager.sandgame_team_1 : Teammanager.sandgame_team_2);
+            for (Player def : defenders) {
+                def.sendMessage(Sandgame.config.prefixed(alertKey));
+                def.playSound(def.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1.0f, 0.8f);
+            }
+            Sidebarmanager.updatesidebar();
+        }
+
+        if (res.completed()) {
+            Sandgame.addTeamSand(targetTeamId, -1);
+            Sandgame.stats.recordSandStolen(candidate.getUniqueId(), candidate.getName(), 1);
+            if (Sandgame.config.stealReward > 0) {
+                Sandgame.stats.addMoney(candidate.getUniqueId(), Sandgame.config.stealReward);
+            }
+
+            // 背包满则掉落在脚下，避免沙子凭空消失
+            final Player thief = candidate;
+            Map<Integer, ItemStack> leftover = thief.getInventory().addItem(itemmanager.createSand(1));
+            leftover.values().forEach(item -> {
+                var drop = thief.getWorld().dropItemNaturally(thief.getLocation(), item);
+                drop.setUnlimitedLifetime(true);
+                Sandgame.trackEntity(drop);
+            });
+
+            candidate.playSound(candidate.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.3f);
+            baseLoc.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, baseLoc.clone().add(0, 1.0, 0), 20, 0.4, 0.5, 0.4, 0.05);
+
+            String msgKey = targetTeamId == 1 ? "team_1_sand_steal" : "team_2_sand_steal";
+            instance.getServer().broadcast(Sandgame.config.prefixed(msgKey,
+                    SandgameConfig.unparsed("player", candidate.getName()),
+                    SandgameConfig.unparsed("count", Sandgame.getTeamSandCount(targetTeamId))));
+
+            Timer.updateHolograms();
+            Bossbarmanager.updateBossBar();
+            Sidebarmanager.updatesidebar();
+
+            if (Sandgame.getTeamSandCount(targetTeamId) <= 0) {
+                end.endgame_with_winner(thiefTeamId);
+                return true;
+            }
+        } else {
+            int percent = Math.round(res.progress() * 100f);
+            String bar = SandgameRules.formatProgressBar(res.progress(), 10);
+            candidate.sendActionBar(miniMessage.deserialize(
+                    "<gold>偷沙中 <yellow>[" + bar + "] <white><b>" + percent + "%"
+            ));
+            candidate.playSound(candidate.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.55f, 0.7f + res.progress() * 1.1f);
+            baseLoc.getWorld().spawnParticle(Particle.CRIT, baseLoc.clone().add(0, 0.9, 0), 4, 0.3, 0.3, 0.3, 0.02);
+        }
+        return false;
+    }
+
+    private int consumeAllSand(Player player) {
+        int total = 0;
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack item = inv.getItem(i);
+            if (item != null && item.getType() == Material.SAND) {
+                total += item.getAmount();
+                inv.setItem(i, null);
+            }
+        }
+        return total;
     }
 }

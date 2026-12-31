@@ -19,6 +19,7 @@ commands:
     description: 僵尸末日
   sandgame:
     description: 沙子游戏
+    usage: /sandgame [join|leave|team|stats|shop|start|end|reload|status|setloc|tpto|give|help]
   mlc:
     description: Blue Archive style combat attribute tools
     permission: mlcgames.combat.admin
@@ -40,6 +41,12 @@ permissions:
     default: true
   mlcgames.clash.admin:
     description: 管理 ClashMC 地图、世界与对局
+    default: op
+  mlcgames.sandgame.play:
+    description: 参加沙子游戏
+    default: true
+  mlcgames.sandgame.admin:
+    description: 管理沙子游戏开局、结束、配置与点位
     default: op
 depend:
   - FastAsyncWorldEdit

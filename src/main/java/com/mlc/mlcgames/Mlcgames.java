@@ -109,6 +109,15 @@ public final class Mlcgames extends JavaPlugin {
             try { clashModule.close(); }
             catch (RuntimeException e) { getLogger().log(java.util.logging.Level.SEVERE, "ClashMC 卸载回滚失败", e); }
         }
+        try { com.mlc.mlcgames.sandgame.Sandgame.shutdown(); }
+        catch (RuntimeException e) { getLogger().log(java.util.logging.Level.SEVERE, "沙子游戏卸载清理失败", e); }
+        try {
+            if (com.mlc.mlcgames.zombieday.Zombiedaygame.isstart) {
+                com.mlc.mlcgames.zombieday.gamephase.End.end();
+            }
+        } catch (RuntimeException e) {
+            getLogger().log(java.util.logging.Level.SEVERE, "僵尸末日卸载清理失败", e);
+        }
         PacketEvents.getAPI().terminate();
         getLogger().info("\n\nmlcgame插件卸载成功\n\n");
     }

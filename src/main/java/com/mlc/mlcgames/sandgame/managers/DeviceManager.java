@@ -1,8 +1,12 @@
 package com.mlc.mlcgames.sandgame.managers;
 
 import com.mlc.mlcgames.Teammanager;
+import com.mlc.mlcgames.sandgame.Sandgame;
+import com.mlc.mlcgames.sandgame.config.SandgameConfig;
+import com.mlc.mlcgames.sandgame.items.itemmanager;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -13,6 +17,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
@@ -25,7 +30,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.mlc.mlcgames.Mlcgames.instance;
 import static com.mlc.mlcgames.Mlcgames.miniMessage;
@@ -47,6 +54,7 @@ public class DeviceManager {
     public static class Device {
         public DeviceType type;
         public Team team;
+        public int teamId;
         public BlockDisplay blockDisplay;
         public TextDisplay textDisplay;
         public Location location;
@@ -56,114 +64,167 @@ public class DeviceManager {
         public int spawnTimer;
         public int attackCooldown = 0;
         public float rotation = 0;
-        public List<BlockDisplay> upgrades = new ArrayList<>();
+        public final Map<UpgradeType, BlockDisplay> upgradeMarkers = new EnumMap<>(UpgradeType.class);
 
-        public Device(DeviceType type, Team team, BlockDisplay blockDisplay, TextDisplay textDisplay, Location location) {
+        public Device(DeviceType type, Team team, int teamId, BlockDisplay blockDisplay, TextDisplay textDisplay, Location location) {
             this.type = type;
             this.team = team;
+            this.teamId = teamId;
             this.blockDisplay = blockDisplay;
             this.textDisplay = textDisplay;
             this.location = location;
-            this.spawnTimer = (type == DeviceType.SAND_GENERATOR) ? 30 : 10;
+            this.spawnTimer = switch (type) {
+                case COIN_GENERATOR -> Sandgame.config.coinGenInterval;
+                case SAND_GENERATOR -> Sandgame.config.sandGenInterval;
+                case TOWER -> 0;
+            };
         }
 
         public void despawn() {
-            blockDisplay.remove();
-            textDisplay.remove();
-            for (BlockDisplay u : upgrades) {
-                u.remove();
+            if (blockDisplay != null && blockDisplay.isValid()) {
+                blockDisplay.remove();
             }
+            if (textDisplay != null && textDisplay.isValid()) {
+                textDisplay.remove();
+            }
+            for (BlockDisplay marker : upgradeMarkers.values()) {
+                if (marker != null && marker.isValid()) {
+                    marker.remove();
+                }
+            }
+            upgradeMarkers.clear();
         }
     }
 
     public static final List<Device> devices = new ArrayList<>();
-    private static final float MAIN_SCALE = 0.9f;
-    private static final float UPGRADE_SCALE = 0.4f;
-    private static final float ROTATION_STEP = 1.5f; // 每 tick 旋转度数，1.5°/tick = 30°/秒
+    private static final float MAIN_SCALE = 0.88f;
+    private static final float UPGRADE_SCALE = 0.36f;
+    private static final float ROTATION_STEP = 2.0f;
     private static BukkitRunnable rotationTask;
 
-    // 放置设备；空间不足返回 null
+    public static int countDevicesForTeam(int teamId) {
+        int count = 0;
+        for (Device d : devices) {
+            if (d.teamId == teamId) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    // 放置设备；空间不足/达到上限返回 null（并发送提示）
     public static Device placeDevice(DeviceType type, Player owner, Location loc) {
-        if (findDeviceNear(loc, 1.2) != null || !loc.getBlock().isPassable()) {
+        int teamId = Sandgame.getTeamId(owner);
+        if (teamId == 0) {
+            return null;
+        }
+        if (countDevicesForTeam(teamId) >= Sandgame.config.maxDevicesPerTeam) {
+            owner.sendMessage(Sandgame.config.prefixed("device_limit",
+                    SandgameConfig.unparsed("count", Sandgame.config.maxDevicesPerTeam)));
+            return null;
+        }
+        if (loc == null || loc.getWorld() == null || findDeviceNear(loc, 1.4) != null || !loc.getBlock().isPassable()) {
+            owner.sendMessage(Sandgame.config.prefixed("device_no_space"));
             return null;
         }
         World world = loc.getWorld();
-        // 主展示方块：离地面 2 格高处，绕 Y 轴水平旋转（每 tick 更新 + 1 tick 插值，客户端平滑过渡）
-        BlockDisplay blockDisplay = world.spawn(loc.clone().add(0, 2, 0), BlockDisplay.class, e -> {
+        Team team = Teammanager.getPlayerTeam(owner);
+
+        BlockDisplay blockDisplay = world.spawn(loc.clone().add(0, 1.6, 0), BlockDisplay.class, e -> {
             e.setBlock(blockDataOf(type));
             applyRotation(e, 0, MAIN_SCALE);
             e.setInterpolationDelay(0);
             e.setInterpolationDuration(1);
+            e.setGlowing(true);
         });
-        TextDisplay textDisplay = world.spawn(loc.clone().add(0, 3.2, 0), TextDisplay.class, e -> {
-            e.text(nameOf(type, Teammanager.getPlayerTeam(owner)));
+        TextDisplay textDisplay = world.spawn(loc.clone().add(0, 2.75, 0), TextDisplay.class, e -> {
             e.setBillboard(Display.Billboard.CENTER);
             e.setAlignment(TextDisplay.TextAlignment.CENTER);
-            e.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+            e.setBackgroundColor(Color.fromARGB(110, 15, 15, 20));
+            e.setSeeThrough(false);
         });
-        Device device = new Device(type, Teammanager.getPlayerTeam(owner), blockDisplay, textDisplay, loc);
+
+        Device device = new Device(type, team, teamId, blockDisplay, textDisplay, loc.clone());
+        updateDeviceLabel(device);
         devices.add(device);
         startRotationTask();
+
+        world.spawnParticle(Particle.CLOUD, loc.clone().add(0, 0.8, 0), 12, 0.35, 0.35, 0.35, 0.02);
         return device;
     }
 
-    // 每秒调用一次（游戏 Timer 内）
+    // 每秒调用一次（Timer 内）
     public static void tick() {
         for (Device d : new ArrayList<>(devices)) {
-            if (!d.blockDisplay.isValid() || !d.textDisplay.isValid()) {
+            if (d.blockDisplay == null || !d.blockDisplay.isValid() || d.textDisplay == null || !d.textDisplay.isValid()) {
                 d.despawn();
                 devices.remove(d);
                 continue;
             }
+            World world = d.location.getWorld();
+            if (world == null) continue;
+
             switch (d.type) {
                 case COIN_GENERATOR -> {
                     d.spawnTimer--;
                     if (d.spawnTimer <= 0) {
-                        d.location.getWorld().dropItem(d.location, new ItemStack(Material.EMERALD));
-                        d.spawnTimer = d.fast ? 1 : 3;
+                        Item item = world.dropItem(d.location.clone().add(0, 0.6, 0), itemmanager.createEmerald(1));
+                        item.setVelocity(new Vector(0, 0.08, 0));
+                        item.setGlowing(true);
+                        item.customName(miniMessage.deserialize("<b><green>绿宝石币"));
+                        item.setCustomNameVisible(true);
+                        Sandgame.trackEntity(item);
+                        world.spawnParticle(Particle.HAPPY_VILLAGER, d.location.clone().add(0, 1.1, 0), 5, 0.2, 0.2, 0.2, 0.0);
+                        d.spawnTimer = d.fast ? Sandgame.config.coinGenFastInterval : Sandgame.config.coinGenInterval;
                     }
                 }
                 case SAND_GENERATOR -> {
                     d.spawnTimer--;
                     if (d.spawnTimer <= 0) {
-                        d.location.getWorld().dropItem(d.location, new ItemStack(Material.SAND));
-                        d.spawnTimer = 30;
+                        Item item = world.dropItem(d.location.clone().add(0, 0.6, 0), itemmanager.createSand(1));
+                        item.setVelocity(new Vector(0, 0.1, 0));
+                        item.setGlowing(true);
+                        item.customName(miniMessage.deserialize("<b><#e6c35c>金沙"));
+                        item.setCustomNameVisible(true);
+                        item.setUnlimitedLifetime(true);
+                        Sandgame.trackEntity(item);
+                        world.spawnParticle(Particle.TOTEM_OF_UNDYING, d.location.clone().add(0, 1.2, 0), 10, 0.25, 0.25, 0.25, 0.03);
+                        world.playSound(d.location, Sound.BLOCK_SAND_PLACE, 0.8f, 1.3f);
+                        d.spawnTimer = Sandgame.config.sandGenInterval;
                     }
                 }
                 case TOWER -> {
-                    // 每 2 秒攻击一次
                     d.attackCooldown--;
                     if (d.attackCooldown <= 0) {
                         Player target = nearestEnemy(d);
                         if (target != null) {
-                            target.damage(d.attackUpgraded ? 14 : 7);
-                            drawLine(d.location, target.getLocation());
+                            double dmg = d.attackUpgraded ? Sandgame.config.towerUpgradedDamage : Sandgame.config.towerDamage;
+                            Sandgame.lastTowerHitByTeam.put(target.getUniqueId(), System.currentTimeMillis());
+                            Sandgame.lastTowerTeamId.put(target.getUniqueId(), d.teamId);
+                            target.damage(dmg);
+                            drawLaser(d, target.getLocation());
+                            world.playSound(d.location, Sound.ENTITY_BLAZE_SHOOT, 0.7f, d.attackUpgraded ? 0.8f : 1.3f);
                         }
-                        d.attackCooldown = 2;
+                        d.attackCooldown = Sandgame.config.towerInterval;
                     }
                 }
             }
+            updateDeviceLabel(d);
         }
     }
 
     private static Player nearestEnemy(Device d) {
+        double range = Sandgame.config.towerRange;
         Player nearest = null;
-        double best = 5.0;
+        double best = range + 1e-6;
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.getGameMode() == GameMode.SPECTATOR) {
-                continue;
-            }
-            if (p.getLocation().getWorld() != d.location.getWorld()) {
-                continue;
-            }
-            if (!isEnemy(d, p)) {
-                continue;
-            }
-            if(p.hasPotionEffect(PotionEffectType.INVISIBILITY)){
-                continue;
-            }
+            if (p.getGameMode() != GameMode.ADVENTURE) continue;
+            if (p.getLocation().getWorld() != d.location.getWorld()) continue;
+            if (!isEnemy(d, p)) continue;
+            if (p.hasPotionEffect(PotionEffectType.INVISIBILITY)) continue;
+            if (Sandgame.isSpawnProtected(p.getUniqueId())) continue;
             double dist = p.getLocation().distance(d.location);
-            if (dist <= 5 && dist < best) {
+            if (dist <= range && dist < best) {
                 best = dist;
                 nearest = p;
             }
@@ -172,37 +233,30 @@ public class DeviceManager {
     }
 
     private static boolean isEnemy(Device d, Player p) {
-        if (d.team == null) {
-            return false;
-        }
-        if (d.team.equals(Teammanager.sandgame_team_1)) {
-            return Teammanager.isPlayerInTeam(p, Teammanager.sandgame_team_2);
-        }
-        return Teammanager.isPlayerInTeam(p, Teammanager.sandgame_team_1);
+        int playerTeam = Sandgame.getTeamId(p);
+        return playerTeam != 0 && d.teamId != 0 && playerTeam != d.teamId;
     }
 
-    // 在塔与目标之间画一条粒子线
-    private static void drawLine(Location from, Location to) {
-        World world = from.getWorld();
-        if (world == null) {
-            return;
-        }
-        Location a = from.clone().add(0, 1.5, 0);
-        Location b = to.clone().add(0, 1, 0);
+    private static void drawLaser(Device d, Location to) {
+        World world = d.location.getWorld();
+        if (world == null) return;
+        Location a = d.location.clone().add(0, 1.6, 0);
+        Location b = to.clone().add(0, 1.0, 0);
         Vector diff = b.clone().subtract(a).toVector();
         double distance = diff.length();
-        if (distance <= 0) {
-            return;
-        }
-        double step = 0.25;
-        for (double t = 0; t <= distance; t += step) {
-            Location point = a.clone().add(diff.clone().normalize().multiply(t));
-            world.spawnParticle(Particle.FLAME, point, 1, 0, 0, 0, 0);
+        if (distance <= 0.01) return;
+
+        Color color = (d.teamId == 1) ? Color.fromRGB(255, 80, 80) : Color.fromRGB(80, 160, 255);
+        Particle.DustOptions dust = new Particle.DustOptions(color, d.attackUpgraded ? 1.4f : 1.0f);
+        Vector stepVec = diff.normalize().multiply(0.3);
+        int steps = (int) Math.ceil(distance / 0.3);
+        Location point = a.clone();
+        for (int i = 0; i <= steps; i++) {
+            world.spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust);
+            point.add(stepVec);
         }
     }
 
-    // 绕 Y 轴旋转，并用平移把旋转中心修正到方块中心
-    // BlockDisplay 的旋转轴默认在方块的一个角上，直接旋转会绕角偏心；平移量 = -R(θ)·(h, h, h)，h = scale*0.5
     private static void applyRotation(BlockDisplay display, float yaw, float scale) {
         float rad = (float) Math.toRadians(yaw);
         float h = scale * 0.5f;
@@ -215,7 +269,6 @@ public class DeviceManager {
                 new Quaternionf()));
     }
 
-    // 每 tick 平滑旋转：设备列表为空时自动停止
     private static void startRotationTask() {
         if (rotationTask != null && !rotationTask.isCancelled()) {
             return;
@@ -229,17 +282,15 @@ public class DeviceManager {
                     return;
                 }
                 for (Device d : devices) {
-                    if (!d.blockDisplay.isValid()) {
-                        continue;
-                    }
+                    if (d.blockDisplay == null || !d.blockDisplay.isValid()) continue;
                     d.rotation += ROTATION_STEP;
-                    if (d.rotation >= 360) {
-                        d.rotation -= 360;
+                    if (d.rotation >= 360f) {
+                        d.rotation -= 360f;
                     }
                     applyRotation(d.blockDisplay, d.rotation, MAIN_SCALE);
-                    d.upgrades.removeIf(u -> !u.isValid());
-                    for (BlockDisplay u : d.upgrades) {
-                        applyRotation(u, d.rotation, UPGRADE_SCALE);
+                    d.upgradeMarkers.entrySet().removeIf(entry -> entry.getValue() == null || !entry.getValue().isValid());
+                    for (BlockDisplay marker : d.upgradeMarkers.values()) {
+                        applyRotation(marker, -d.rotation * 1.5f, UPGRADE_SCALE);
                     }
                 }
             }
@@ -247,28 +298,38 @@ public class DeviceManager {
         rotationTask.runTaskTimer(instance, 0, 1);
     }
 
-    // 升级特效：在主展示方块旁生成一个小的升级标记方块
-    private static BlockDisplay spawnUpgradeMarker(Device d, Material material) {
-        int idx = d.upgrades.size();
-        double offsetX = (idx % 2 == 0) ? 0.6 : -0.6;
-        double offsetZ = (idx / 2) * 0.6;
-        Location markerLoc = d.location.clone().add(offsetX, 2, offsetZ);
+    // 固定按升级类型分配槽位，避免移除护甲标记后发生位置重叠
+    private static BlockDisplay spawnUpgradeMarker(Device d, UpgradeType type, Material material) {
+        removeUpgradeMarker(d, type);
+        double[] offset = switch (type) {
+            case SPEED -> new double[]{0.62, 1.9, 0.0};
+            case ATTACK -> new double[]{-0.62, 1.9, 0.0};
+            case ARMOR -> new double[]{0.0, 1.2, 0.62};
+        };
+        Location markerLoc = d.location.clone().add(offset[0], offset[1], offset[2]);
         BlockDisplay marker = d.location.getWorld().spawn(markerLoc, BlockDisplay.class, e -> {
             e.setBlock(material.createBlockData());
             applyRotation(e, d.rotation, UPGRADE_SCALE);
             e.setInterpolationDelay(0);
             e.setInterpolationDuration(1);
         });
+        d.upgradeMarkers.put(type, marker);
         return marker;
     }
 
+    private static void removeUpgradeMarker(Device d, UpgradeType type) {
+        BlockDisplay old = d.upgradeMarkers.remove(type);
+        if (old != null && old.isValid()) {
+            old.remove();
+        }
+    }
+
     public static Device findDeviceNear(Location loc, double radius) {
+        if (loc == null || loc.getWorld() == null) return null;
         Device nearest = null;
         double best = radius;
         for (Device d : devices) {
-            if (d.location.getWorld() != loc.getWorld()) {
-                continue;
-            }
+            if (d.location.getWorld() != loc.getWorld()) continue;
             double dist = d.location.distance(loc);
             if (dist < best) {
                 best = dist;
@@ -278,59 +339,67 @@ public class DeviceManager {
         return nearest;
     }
 
-    // 升级已放置的设备；成功返回 true（消息已发送给玩家）
     public static boolean upgradeDevice(Player player, UpgradeType upgrade) {
         Block targetBlock = player.getTargetBlockExact(6);
         Location target = (targetBlock != null) ? targetBlock.getLocation().add(0.5, 0.5, 0.5) : player.getLocation();
-        Device d = findDeviceNear(target, 2.5);
+        Device d = findDeviceNear(target, 2.8);
         if (d == null) {
-            player.sendMessage(miniMessage.deserialize("<red>附近没有可升级的设备"));
+            player.sendMessage(Sandgame.config.prefixed("device_not_found"));
+            return false;
+        }
+        if (d.teamId != Sandgame.getTeamId(player)) {
+            player.sendMessage(Sandgame.config.prefixed("device_not_owner"));
             return false;
         }
         switch (upgrade) {
             case SPEED -> {
                 if (d.type != DeviceType.COIN_GENERATOR) {
-                    player.sendMessage(miniMessage.deserialize("<red>只能升级金币生成器"));
+                    player.sendMessage(Sandgame.config.prefixed("device_wrong_type_speed"));
                     return false;
                 }
                 if (d.fast) {
-                    player.sendMessage(miniMessage.deserialize("<red>该金币生成器已加速"));
+                    player.sendMessage(Sandgame.config.prefixed("device_already_upgraded"));
                     return false;
                 }
                 d.fast = true;
-                d.upgrades.add(spawnUpgradeMarker(d, Material.GOLD_BLOCK));
-                player.sendMessage(miniMessage.deserialize("<green>金币生成器已加速（每1秒生成）"));
+                d.spawnTimer = Math.min(d.spawnTimer, Sandgame.config.coinGenFastInterval);
+                spawnUpgradeMarker(d, UpgradeType.SPEED, Material.GOLD_BLOCK);
+                updateDeviceLabel(d);
+                player.sendMessage(Sandgame.config.prefixed("device_upgraded_speed",
+                        SandgameConfig.unparsed("seconds", Sandgame.config.coinGenFastInterval)));
                 return true;
             }
             case ATTACK -> {
                 if (d.type != DeviceType.TOWER) {
-                    player.sendMessage(miniMessage.deserialize("<red>只能升级防御塔"));
+                    player.sendMessage(Sandgame.config.prefixed("device_wrong_type_attack"));
                     return false;
                 }
                 if (d.attackUpgraded) {
-                    player.sendMessage(miniMessage.deserialize("<red>该防御塔已加强攻击"));
+                    player.sendMessage(Sandgame.config.prefixed("device_already_upgraded"));
                     return false;
                 }
                 d.attackUpgraded = true;
-                d.upgrades.add(spawnUpgradeMarker(d, Material.MAGMA_BLOCK));
-                player.sendMessage(miniMessage.deserialize("<green>防御塔攻击加强（伤害14）"));
+                spawnUpgradeMarker(d, UpgradeType.ATTACK, Material.MAGMA_BLOCK);
+                updateDeviceLabel(d);
+                player.sendMessage(Sandgame.config.prefixed("device_upgraded_attack",
+                        SandgameConfig.unparsed("amount", (int) Sandgame.config.towerUpgradedDamage)));
                 return true;
             }
             case ARMOR -> {
                 if (d.armored) {
-                    player.sendMessage(miniMessage.deserialize("<red>该设备已有护甲"));
+                    player.sendMessage(Sandgame.config.prefixed("device_already_upgraded"));
                     return false;
                 }
                 d.armored = true;
-                d.upgrades.add(spawnUpgradeMarker(d, Material.IRON_BLOCK));
-                player.sendMessage(miniMessage.deserialize("<green>设备获得护甲（抵挡一次炸弹）"));
+                spawnUpgradeMarker(d, UpgradeType.ARMOR, Material.IRON_BLOCK);
+                updateDeviceLabel(d);
+                player.sendMessage(Sandgame.config.prefixed("device_upgraded_armor"));
                 return true;
             }
         }
         return false;
     }
 
-    // 炸弹：以玩家右键点击的方块为中心，拆除 3 格内设备；护甲设备抵挡一次
     public static boolean detonateBomb(Player player, Block clickedBlock) {
         Location center;
         if (clickedBlock != null) {
@@ -338,35 +407,90 @@ public class DeviceManager {
         } else {
             Block target = player.getTargetBlockExact(6);
             if (target == null) {
-                return false; // 没有可引爆的方块目标，不消耗炸弹
+                player.sendMessage(Sandgame.config.prefixed("bomb_no_target"));
+                return false;
             }
             center = target.getLocation().add(0.5, 0.5, 0.5);
         }
-        center.getWorld().playSound(center, Sound.ENTITY_GENERIC_EXPLODE, 1f, 1f);
-        center.getWorld().spawnParticle(Particle.EXPLOSION, center, 1);
-        for (Device d : new ArrayList<>(devices)) {
-            if (d.location.getWorld() != center.getWorld()) {
-                continue;
+        if (center.getWorld() == null) return false;
+
+        int attackerTeam = Sandgame.getTeamId(player);
+        double radius = Sandgame.config.bombRadius;
+
+        List<Device> hits = new ArrayList<>();
+        for (Device d : devices) {
+            if (d.location.getWorld() != center.getWorld()) continue;
+            if (!Sandgame.config.bombFriendlyFire && d.teamId == attackerTeam) continue;
+            if (d.location.distance(center) <= radius) {
+                hits.add(d);
             }
-            if (d.location.distance(center) <= 3) {
-                if (d.armored) {
-                    d.armored = false;
-                    d.location.getWorld().playSound(d.location, Sound.BLOCK_ANVIL_BREAK, 1f, 1f);
-                } else {
-                    d.despawn();
-                    devices.remove(d);
-                }
+        }
+
+        if (Sandgame.config.bombRequireTarget && hits.isEmpty()) {
+            player.sendMessage(Sandgame.config.prefixed("bomb_no_target"));
+            return false;
+        }
+
+        center.getWorld().playSound(center, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.0f);
+        center.getWorld().spawnParticle(Particle.EXPLOSION, center, 2, 0.4, 0.4, 0.4, 0.0);
+
+        int destroyed = 0;
+        int blocked = 0;
+        for (Device d : hits) {
+            if (d.armored) {
+                d.armored = false;
+                blocked++;
+                removeUpgradeMarker(d, UpgradeType.ARMOR);
+                updateDeviceLabel(d);
+                d.location.getWorld().playSound(d.location, Sound.ITEM_SHIELD_BREAK, 1.0f, 1.0f);
+                d.location.getWorld().spawnParticle(Particle.ITEM_SNOWBALL, d.location.clone().add(0, 1.4, 0), 16, 0.3, 0.3, 0.3, 0.05);
+            } else {
+                d.despawn();
+                devices.remove(d);
+                destroyed++;
             }
+        }
+
+        if (destroyed > 0) {
+            player.sendMessage(Sandgame.config.prefixed("bomb_destroyed",
+                    SandgameConfig.unparsed("count", destroyed)));
+        }
+        if (blocked > 0) {
+            player.sendMessage(Sandgame.config.prefixed("bomb_armor_blocked"));
         }
         return true;
     }
 
-    // 游戏结束清理所有设备
     public static void cleanup() {
+        if (rotationTask != null) {
+            rotationTask.cancel();
+            rotationTask = null;
+        }
         for (Device d : devices) {
             d.despawn();
         }
         devices.clear();
+    }
+
+    private static void updateDeviceLabel(Device d) {
+        if (d.textDisplay == null || !d.textDisplay.isValid()) return;
+        String teamTag = (d.teamId == 1) ? "<red><b>红队·" : "<blue><b>蓝队·";
+        String baseName = switch (d.type) {
+            case COIN_GENERATOR -> "金币生成器";
+            case SAND_GENERATOR -> "沙子生成器";
+            case TOWER -> "防御塔";
+        };
+        StringBuilder badges = new StringBuilder();
+        if (d.fast) badges.append(" <yellow>⚡加速");
+        if (d.attackUpgraded) badges.append(" <gold>⚔强攻");
+        if (d.armored) badges.append(" <aqua>🛡护甲");
+
+        String status = switch (d.type) {
+            case COIN_GENERATOR, SAND_GENERATOR -> "<gray>下次产出：<yellow>" + Math.max(0, d.spawnTimer) + "s";
+            case TOWER -> "<gray>伤害 <white>" + (int) (d.attackUpgraded ? Sandgame.config.towerUpgradedDamage : Sandgame.config.towerDamage)
+                    + " <dark_gray>| <gray>射程 <white>" + (int) Sandgame.config.towerRange + "m";
+        };
+        d.textDisplay.text(miniMessage.deserialize(teamTag + baseName + badges + "\n" + status));
     }
 
     private static BlockData blockDataOf(DeviceType type) {
@@ -377,14 +501,11 @@ public class DeviceManager {
         };
     }
 
-    private static Component nameOf(DeviceType type, Team team) {
-        boolean redTeam = (team != null && team.equals(Teammanager.sandgame_team_1));
-        String teamTag = redTeam ? "<red><b>红队·" : "<blue><b>蓝队·";
-        String name = switch (type) {
+    public static String displayNameOf(DeviceType type) {
+        return switch (type) {
             case COIN_GENERATOR -> "金币生成器";
             case SAND_GENERATOR -> "沙子生成器";
             case TOWER -> "防御塔";
         };
-        return miniMessage.deserialize(teamTag + name);
     }
 }

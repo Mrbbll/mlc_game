@@ -1,23 +1,63 @@
 package com.mlc.mlcgames.sandgame;
 
 import com.mlc.mlcgames.Teammanager;
+import com.mlc.mlcgames.sandgame.config.SandgameConfig;
+import com.mlc.mlcgames.sandgame.core.SandgameStats;
+import com.mlc.mlcgames.sandgame.core.StealProgressTracker;
+import com.mlc.mlcgames.sandgame.gamephase.end;
 import com.mlc.mlcgames.sandgame.listener.Sand_Game_Listener;
 import com.mlc.mlcgames.sandgame.managers.StealTimer;
 import com.mlc.mlcgames.sandgame.managers.Timer;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.Team;
 
 import java.util.*;
 
+import static com.mlc.mlcgames.Mlcgames.instance;
+
 public class Sandgame {
-    public static boolean isstart;
-    public static int countdown = 0;
+
+    public enum Phase {
+        IDLE,
+        PREPARING,
+        STARTING,
+        PLAYING,
+        ENDING
+    }
+
+    public static Phase phase = Phase.IDLE;
+    public static boolean isstart = false;
+    public static int countdown = 30;
+    public static long matchStartTimeMs = 0L;
+    public static int lastWinner = 0;
+    public static boolean lowSandAlertedTeam1 = false;
+    public static boolean lowSandAlertedTeam2 = false;
+
     public static Timer timer;
     public static StealTimer stealtimer;
-    public static int team_1_sand_count = 0;
-    public static int team_2_sand_count = 0;
+    public static BukkitTask startCountdownTask;
+    public static final Map<UUID, BukkitTask> respawnTasks = new HashMap<>();
+    public static final Map<UUID, Long> spawnProtectionUntilMs = new HashMap<>();
+    public static final Map<UUID, Long> lastTowerHitByTeam = new HashMap<>();
+    public static final Map<UUID, Integer> lastTowerTeamId = new HashMap<>();
+
+    public static final StealProgressTracker stealTracker1 = new StealProgressTracker();
+    public static final StealProgressTracker stealTracker2 = new StealProgressTracker();
+
+    public static final SandgameConfig config = new SandgameConfig();
+    public static final SandgameStats stats = new SandgameStats();
+
+    public static int team_1_sand_count = 10;
+    public static int team_2_sand_count = 10;
+
     public static Location team_1_loc;
     public static Location team_2_loc;
     public static Location ready_loc;
@@ -31,47 +71,229 @@ public class Sandgame {
     public static Location money_spawn_loc_3;
     public static Location money_spawn_loc_4;
 
-    public static Map<Player,Integer> player_kill_count = new HashMap<>();
-    public static Map<Player,Integer> player_money = new HashMap<>();
-    public static Component start_msg;
-    public static Component end_msg_1;
-    public static Component end_msg_2;
-    public static Component end_msg_3;
-    public static Component shop_success_msg;
-    public static Component shop_fail_msg;
+    // 兼容旧消息字段，均在 sandgameinit.init() 中从 SandgameConfig 同步
+    public static Component start_msg = Component.empty();
+    public static Component end_msg_1 = Component.empty();
+    public static Component end_msg_2 = Component.empty();
+    public static Component end_msg_3 = Component.empty();
+    public static Component shop_success_msg = Component.empty();
+    public static Component shop_fail_msg = Component.empty();
+    public static Component sand_spawn_msg = Component.empty();
+    public static Component team_join_msg_1 = Component.empty();
+    public static Component team_join_msg_2 = Component.empty();
+    public static Component team_1_sand_steal_msg = Component.empty();
+    public static Component team_2_sand_steal_msg = Component.empty();
+    public static Component team_1_sand_bring_msg = Component.empty();
+    public static Component team_2_sand_bring_msg = Component.empty();
 
-    public static Component sand_spawn_msg;
-    public static Component team_join_msg_1;
-    public static Component team_join_msg_2;
-    public static Component team_1_sand_steal_msg;
-    public static Component team_2_sand_steal_msg;
-    public static Component team_1_sand_bring_msg;
-    public static Component team_2_sand_bring_msg;
+    public static final List<Block> player_placed_blocks = new ArrayList<>();
+    // 仅追踪沙子游戏产生的掉落物与箭矢，避免结束时误删其他小游戏/主城实体
+    public static final Set<UUID> trackedEntities = new HashSet<>();
+    // 场地提示全息文字（沙库计数、中央刷沙点）
+    public static final List<TextDisplay> arenaHolograms = new ArrayList<>();
+    public static TextDisplay team1SandHologram;
+    public static TextDisplay team2SandHologram;
+    public static TextDisplay centerSpawnHologram;
+    public static TextDisplay itemSpawnHologram1;
+    public static TextDisplay itemSpawnHologram2;
+    public static TextDisplay moneySpawnHologram1;
+    public static TextDisplay moneySpawnHologram2;
+    public static TextDisplay moneySpawnHologram3;
+    public static TextDisplay moneySpawnHologram4;
+    public static boolean itemSpawn1Waiting = false;
+    public static boolean itemSpawn2Waiting = false;
 
-    public static List<Block> player_placed_blocks = new ArrayList<>();
+    public static final Sand_Game_Listener sandGameListener = new Sand_Game_Listener();
 
-    public static Sand_Game_Listener sandGameListener = new Sand_Game_Listener();
+    public static World defaultWorld() {
+        if (ready_loc != null && ready_loc.getWorld() != null) {
+            return ready_loc.getWorld();
+        }
+        World world = instance.getServer().getWorld("world");
+        if (world != null) {
+            return world;
+        }
+        List<World> worlds = Bukkit.getWorlds();
+        if (worlds.isEmpty()) {
+            throw new IllegalStateException("未找到任何可用世界，无法初始化沙子游戏。");
+        }
+        return worlds.get(0);
+    }
 
-    public static boolean isSandgamePlayer(Player player){
+    public static void trackEntity(Entity entity) {
+        if (entity != null) {
+            trackedEntities.add(entity.getUniqueId());
+        }
+    }
+
+    public static void removeTrackedEntities() {
+        for (UUID uuid : new ArrayList<>(trackedEntities)) {
+            Entity entity = Bukkit.getEntity(uuid);
+            if (entity != null && entity.isValid()) {
+                entity.remove();
+            }
+        }
+        trackedEntities.clear();
+    }
+
+    public static void clearArenaHolograms() {
+        for (TextDisplay display : new ArrayList<>(arenaHolograms)) {
+            if (display != null && display.isValid()) {
+                display.remove();
+            }
+        }
+        arenaHolograms.clear();
+        team1SandHologram = null;
+        team2SandHologram = null;
+        centerSpawnHologram = null;
+        itemSpawnHologram1 = null;
+        itemSpawnHologram2 = null;
+        moneySpawnHologram1 = null;
+        moneySpawnHologram2 = null;
+        moneySpawnHologram3 = null;
+        moneySpawnHologram4 = null;
+        itemSpawn1Waiting = false;
+        itemSpawn2Waiting = false;
+    }
+
+    public static void cancelRespawnTask(UUID uuid) {
+        BukkitTask task = respawnTasks.remove(uuid);
+        if (task != null) {
+            task.cancel();
+        }
+    }
+
+    public static void cancelAllRespawnTasks() {
+        for (BukkitTask task : new ArrayList<>(respawnTasks.values())) {
+            if (task != null) {
+                task.cancel();
+            }
+        }
+        respawnTasks.clear();
+    }
+
+    public static void cancelStartCountdown() {
+        if (startCountdownTask != null) {
+            startCountdownTask.cancel();
+            startCountdownTask = null;
+        }
+        if (phase == Phase.STARTING) {
+            phase = hasParticipants() ? Phase.PREPARING : Phase.IDLE;
+        }
+    }
+
+    public static void grantSpawnProtection(UUID uuid) {
+        int secs = config.respawnProtectionSeconds;
+        if (secs > 0) {
+            spawnProtectionUntilMs.put(uuid, System.currentTimeMillis() + secs * 1000L);
+        }
+    }
+
+    public static boolean isSpawnProtected(UUID uuid) {
+        Long until = spawnProtectionUntilMs.get(uuid);
+        if (until == null) {
+            return false;
+        }
+        if (System.currentTimeMillis() > until) {
+            spawnProtectionUntilMs.remove(uuid);
+            return false;
+        }
+        return true;
+    }
+
+    public static boolean isSandgamePlayer(Player player) {
+        if (player == null) return false;
         return Teammanager.isPlayerInTeam(player, Teammanager.sandgame_team_1)
                 || Teammanager.isPlayerInTeam(player, Teammanager.sandgame_team_2)
                 || Teammanager.isPlayerInTeam(player, Teammanager.sandgame_prepareteam);
     }
-    public static Set<Player> getSandgamePlayer(){
+
+    public static boolean isActiveTeamPlayer(Player player) {
+        if (player == null) return false;
+        return Teammanager.isPlayerInTeam(player, Teammanager.sandgame_team_1)
+                || Teammanager.isPlayerInTeam(player, Teammanager.sandgame_team_2);
+    }
+
+    public static int getTeamId(Player player) {
+        if (player == null) return 0;
+        Team team = Teammanager.getPlayerTeam(player);
+        if (team == null) return 0;
+        if (team.equals(Teammanager.sandgame_team_1)) return 1;
+        if (team.equals(Teammanager.sandgame_team_2)) return 2;
+        return 0;
+    }
+
+    public static String teamDisplayName(int teamId) {
+        return switch (teamId) {
+            case 1 -> "<red><b>红队</b>";
+            case 2 -> "<blue><b>蓝队</b>";
+            default -> "<gray>准备区";
+        };
+    }
+
+    public static Set<Player> getSandgamePlayer() {
         Set<Player> players = new HashSet<>();
         players.addAll(Teammanager.getteamplayer(Teammanager.sandgame_team_1));
         players.addAll(Teammanager.getteamplayer(Teammanager.sandgame_team_2));
         return players;
     }
-    public static Player getTopKiller() {
-        Player top = null;
-        int max = 0;
-        for (Map.Entry<Player, Integer> entry : player_kill_count.entrySet()) {
-            if (entry.getValue() > max) {
-                max = entry.getValue();
-                top = entry.getKey();
-            }
+
+    public static Set<Player> getAllParticipants() {
+        Set<Player> players = getSandgamePlayer();
+        players.addAll(Teammanager.getteamplayer(Teammanager.sandgame_prepareteam));
+        return players;
+    }
+
+    public static boolean hasParticipants() {
+        return !getAllParticipants().isEmpty();
+    }
+
+    public static Location getTeamSpawn(int teamId) {
+        return teamId == 1 ? team_1_loc : team_2_loc;
+    }
+
+    public static Location getTeamSandLocation(int teamId) {
+        return teamId == 1 ? team_1_sand_loc : team_2_sand_loc;
+    }
+
+    public static int getTeamSandCount(int teamId) {
+        return teamId == 1 ? team_1_sand_count : team_2_sand_count;
+    }
+
+    public static void setTeamSandCount(int teamId, int count) {
+        int safe = Math.max(0, count);
+        if (teamId == 1) {
+            team_1_sand_count = safe;
+        } else if (teamId == 2) {
+            team_2_sand_count = safe;
         }
-        return top;
+    }
+
+    public static void addTeamSand(int teamId, int delta) {
+        setTeamSandCount(teamId, getTeamSandCount(teamId) + delta);
+    }
+
+    public static Player getTopKiller() {
+        UUID uuid = stats.getTopKiller();
+        return uuid == null ? null : Bukkit.getPlayer(uuid);
+    }
+
+    public static long elapsedSeconds() {
+        if (matchStartTimeMs <= 0L) {
+            return 0L;
+        }
+        return Math.max(0L, (System.currentTimeMillis() - matchStartTimeMs) / 1000L);
+    }
+
+    public static void shutdown() {
+        cancelStartCountdown();
+        cancelAllRespawnTasks();
+        if (isstart) {
+            end.endgame(false, true);
+        } else {
+            clearArenaHolograms();
+            removeTrackedEntities();
+            com.mlc.mlcgames.sandgame.managers.DeviceManager.cleanup();
+        }
     }
 }

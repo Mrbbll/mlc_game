@@ -2,25 +2,30 @@ package com.mlc.mlcgames.sandgame.items;
 
 import com.mlc.mlcgames.Teammanager;
 import com.mlc.mlcgames.sandgame.Sandgame;
+import com.mlc.mlcgames.sandgame.config.SandgameConfig;
+import com.mlc.mlcgames.sandgame.core.SandgameRules;
 import io.papermc.paper.block.BlockPredicate;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ItemAdventurePredicate;
 import io.papermc.paper.registry.RegistryKey;
 import io.papermc.paper.registry.set.RegistrySet;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.BlockType;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scoreboard.Team;
@@ -35,6 +40,10 @@ import static com.mlc.mlcgames.Mlcgames.instance;
 import static com.mlc.mlcgames.Mlcgames.miniMessage;
 
 public class itemmanager {
+
+    public static NamespacedKey BASE_ITEM_KEY;
+    public static NamespacedKey ITEM_SPAWN_TAG_KEY;
+
     public static ItemStack sand;
     public static ItemStack baseitem_sword;
 
@@ -44,6 +53,7 @@ public class itemmanager {
     public static ItemStack baseitem_helmet_2;
 
     public static ItemStack arrow;
+    public static ItemStack spectral_arrow;
     public static ItemStack bow;
 
     public static ItemStack potion_speed;
@@ -53,16 +63,24 @@ public class itemmanager {
 
     public static ItemStack emerald;
 
-    public static List<ItemStack> canspawnitems = new ArrayList<>();
+    public static final List<ItemStack> canspawnitems = new ArrayList<>();
 
     // 剑在冒险模式下可破坏的方块：蜘蛛网
-    static List<Material> breakableMaterials(){
-        List<Material> list = new ArrayList<>();
-        list.add(Material.COBWEB);
-        return list;
+    static List<Material> breakableMaterials() {
+        return List.of(Material.COBWEB);
     }
 
-    // 把 Material 列表转成冒险模式破坏/放置谓词（Data Component API，替代弃用的 setCanDestroy/setCanPlaceOn）
+    // 蜘蛛网可放置的地面方块
+    static List<Material> placeableCobwebMaterials() {
+        return List.of(
+                Material.SMOOTH_SANDSTONE,
+                Material.MUD_BRICKS,
+                Material.BLUE_ICE,
+                Material.BAMBOO_MOSAIC
+        );
+    }
+
+    // 把 Material 列表转成冒险模式破坏/放置谓词（Data Component API）
     static ItemAdventurePredicate buildAdventurePredicate(List<Material> materials) {
         List<BlockType> blocks = materials.stream()
                 .map(m -> Objects.requireNonNull(m.asBlockType()))
@@ -73,150 +91,324 @@ public class itemmanager {
         return ItemAdventurePredicate.itemAdventurePredicate(List.of(predicate));
     }
 
-    public static void init(){
-        sand = new ItemStack(Material.SAND);
-        sand.editMeta(meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><#e6c35c>沙子"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gold><b>重要材料")));
-        });
+    public static void init() {
+        BASE_ITEM_KEY = new NamespacedKey(instance, "sandgame_base_item");
+        ITEM_SPAWN_TAG_KEY = new NamespacedKey(instance, "sandgame_spawned_item");
+        canspawnitems.clear();
 
-        baseitem_sword = new ItemStack(Material.WOODEN_SWORD);
-        baseitem_sword.editMeta(meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><white>木剑"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>最基本的武器")));
+        sand = createSand(1);
+        baseitem_sword = createBaseSword();
+        team_1_wool = createTeamBadge(1);
+        team_2_wool = createTeamBadge(2);
+        baseitem_helmet_1 = createTeamHelmet(1);
+        baseitem_helmet_2 = createTeamHelmet(2);
+        arrow = createArrow(16);
+        spectral_arrow = createSpectralArrow(4);
+        bow = createBaseBow();
+        potion_speed = createPotion(PotionEffectType.SPEED, 30, 1, "<#55ffff>迅捷药水 II", "提升移动速度（30秒）", Color.fromRGB(85, 255, 255));
+        potion_jump = createPotion(PotionEffectType.JUMP_BOOST, 30, 1, "<#88ff88>跳跃药水 II", "提升跳跃高度（30秒）", Color.fromRGB(136, 255, 136));
+        potion_regeneration = createPotion(PotionEffectType.REGENERATION, 30, 0, "<#ff55ff>生命再生药水", "持续恢复生命值（30秒）", Color.fromRGB(255, 85, 255));
+        cooked_beef = createBeef(16);
+        emerald = createEmerald(1);
+
+        canspawnitems.add(createArrow(8));
+        canspawnitems.add(createSpectralArrow(4));
+        canspawnitems.add(createBeef(4));
+        canspawnitems.add(potion_speed.clone());
+        canspawnitems.add(potion_jump.clone());
+        canspawnitems.add(potion_regeneration.clone());
+    }
+
+    /** 统一沙子工厂：确保刷新、偷取、掉落、购买的沙子元数据完全一致，可正常堆叠。 */
+    public static ItemStack createSand(int amount) {
+        ItemStack item = new ItemStack(Material.SAND, Math.max(1, amount));
+        item.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b><#e6c35c>金沙"));
+            meta.lore(List.of(
+                    miniMessage.deserialize("<!i><gold>核心胜利物资"),
+                    miniMessage.deserialize("<!i><gray>带回己方沙库即可增加数量")
+            ));
+        });
+        return item;
+    }
+
+    public static ItemStack createEmerald(int amount) {
+        ItemStack item = new ItemStack(Material.EMERALD, Math.max(1, amount));
+        item.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b><green>绿宝石币"));
+            meta.lore(List.of(miniMessage.deserialize("<!i><gray>拾取获得 <yellow>" + Sandgame.config.emeraldValue + " <gray>金币")));
+        });
+        return item;
+    }
+
+    public static ItemStack createArrow(int amount) {
+        ItemStack item = new ItemStack(Material.ARROW, Math.max(1, amount));
+        item.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b><white>箭矢"));
+            meta.lore(List.of(miniMessage.deserialize("<!i><gray>弓/弩的弹药")));
+        });
+        return item;
+    }
+
+    public static ItemStack createSpectralArrow(int amount) {
+        ItemStack item = new ItemStack(Material.SPECTRAL_ARROW, Math.max(1, amount));
+        item.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b><yellow>光灵箭"));
+            meta.lore(List.of(
+                    miniMessage.deserialize("<!i><gray>命中使目标发光 10 秒"),
+                    miniMessage.deserialize("<!i><dark_gray>克制隐身偷沙")
+            ));
+        });
+        return item;
+    }
+
+    public static ItemStack createBeef(int amount) {
+        ItemStack item = new ItemStack(Material.COOKED_BEEF, Math.max(1, amount));
+        item.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b><white>熟牛排"));
+            meta.lore(List.of(miniMessage.deserialize("<!i><gray>快速补充饥饿值与生命恢复")));
+        });
+        return item;
+    }
+
+    public static ItemStack createPotion(PotionEffectType type, int seconds, int amplifier, String name, String desc, Color color) {
+        ItemStack item = new ItemStack(Material.POTION);
+        item.editMeta(PotionMeta.class, meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b>" + name));
+            meta.lore(List.of(miniMessage.deserialize("<!i><gray>" + desc)));
+            meta.setColor(color);
+            meta.addCustomEffect(new PotionEffect(type, 20 * seconds, amplifier, true, true, true), true);
+        });
+        return item;
+    }
+
+    private static ItemStack createBaseSword() {
+        ItemStack item = new ItemStack(Material.WOODEN_SWORD);
+        item.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b><white>制式木剑"));
+            meta.lore(List.of(
+                    miniMessage.deserialize("<!i><gray>基础近战武器（不可丢弃）"),
+                    miniMessage.deserialize("<!i><dark_gray>可破坏蜘蛛网")
+            ));
             meta.setUnbreakable(true);
             meta.addAttributeModifier(Attribute.ATTACK_DAMAGE,
                     new AttributeModifier(new NamespacedKey(instance, "base_sword_damage"), 3.0,
                             AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.HAND));
+            markBaseItem(meta);
         });
-        baseitem_sword.setData(DataComponentTypes.CAN_BREAK, buildAdventurePredicate(breakableMaterials()));
-
-        team_1_wool = new ItemStack(Material.RED_WOOL);
-        team_1_wool.editMeta(meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><#ff5555>红队徽章"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>点击加入红队")));
-        });
-
-        team_2_wool = new ItemStack(Material.BLUE_WOOL);
-        team_2_wool.editMeta(meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><#55aaff>蓝队徽章"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>点击加入蓝队")));
-        });
-
-        baseitem_helmet_1 = new ItemStack(Material.LEATHER_HELMET);
-        baseitem_helmet_1.editMeta(LeatherArmorMeta.class, meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><#ff5555>红队皮甲头盔"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>红队基础护甲")));
-            meta.setUnbreakable(true);
-            meta.setColor(Color.fromRGB(200, 60, 60));
-            meta.addAttributeModifier(Attribute.ARMOR,
-                    new AttributeModifier(new NamespacedKey(instance, "helmet_1_armor"), 10.0,
-                            AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.HEAD));
-        });
-
-        baseitem_helmet_2 = new ItemStack(Material.LEATHER_HELMET);
-        baseitem_helmet_2.editMeta(LeatherArmorMeta.class, meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><#55aaff>蓝队皮甲头盔"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>蓝队基础护甲")));
-            meta.setUnbreakable(true);
-            meta.setColor(Color.fromRGB(60, 100, 230));
-            meta.addAttributeModifier(Attribute.ARMOR,
-                    new AttributeModifier(new NamespacedKey(instance, "helmet_2_armor"), 10.0,
-                            AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.HEAD));
-        });
-
-        arrow = new ItemStack(Material.ARROW,16);
-        arrow.editMeta(meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><white>箭矢"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>弓的弹药")));
-        });
-
-        bow = new ItemStack(Material.BOW,1);
-        bow.editMeta(meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><white>弓"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>远程射击")));
-            meta.setUnbreakable(true);
-        });
-
-        potion_speed = new ItemStack(Material.POTION);
-        potion_speed.editMeta(PotionMeta.class, meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><#55ffff>迅捷药水"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>提升移动速度")));
-            meta.setColor(Color.fromRGB(85, 255, 255));
-            meta.addCustomEffect(new PotionEffect(PotionEffectType.SPEED, 20*30, 1, true, true, true), true);
-        });
-
-        potion_jump = new ItemStack(Material.POTION);
-        potion_jump.editMeta(PotionMeta.class, meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><#88ff88>跳跃药水"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>提升跳跃高度")));
-            meta.setColor(Color.fromRGB(136, 255, 136));
-            meta.addCustomEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 20*30, 1, true, true, true), true);
-        });
-
-        potion_regeneration = new ItemStack(Material.POTION);
-        potion_regeneration.editMeta(PotionMeta.class, meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><#ff55ff>再生药水"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>缓慢恢复生命")));
-            meta.setColor(Color.fromRGB(255, 85, 255));
-            meta.addCustomEffect(new PotionEffect(PotionEffectType.REGENERATION, 20*30, 0, true, true, true), true);
-        });
-
-        cooked_beef = new ItemStack(Material.COOKED_BEEF,16);
-        cooked_beef.editMeta(meta -> {
-            meta.displayName(miniMessage.deserialize("<!i><b><white>牛肉"));
-            meta.lore(List.of(miniMessage.deserialize("<!i><gray>补充饥饿值")));
-        });
-
-
-        emerald = new ItemStack(Material.EMERALD);
-
-
-        canspawnitems.add(arrow);
-        canspawnitems.add(cooked_beef);
-        canspawnitems.add(potion_speed);
-        canspawnitems.add(potion_jump);
-        canspawnitems.add(potion_regeneration);
-
-
+        item.setData(DataComponentTypes.CAN_BREAK, buildAdventurePredicate(breakableMaterials()));
+        return item;
     }
 
-    public static void giveBaseItems(Player player){
-        Team team = Teammanager.getPlayerTeam(player);
-        if(team.equals(Teammanager.sandgame_team_1)){
-            player.getInventory().setHelmet(baseitem_helmet_1);
-        }else if(team.equals(Teammanager.sandgame_team_2)){
-            player.getInventory().setHelmet(baseitem_helmet_2);
+    private static ItemStack createBaseBow() {
+        ItemStack item = new ItemStack(Material.BOW, 1);
+        item.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b><white>制式长弓"));
+            meta.lore(List.of(miniMessage.deserialize("<!i><gray>基础远程武器（不可丢弃）")));
+            meta.setUnbreakable(true);
+            markBaseItem(meta);
+        });
+        return item;
+    }
+
+    private static ItemStack createTeamBadge(int teamId) {
+        Material mat = teamId == 1 ? Material.RED_WOOL : Material.BLUE_WOOL;
+        String name = teamId == 1 ? "<#ff5555>加入红队" : "<#55aaff>加入蓝队";
+        ItemStack item = new ItemStack(mat);
+        item.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b>" + name));
+            meta.lore(List.of(miniMessage.deserialize("<!i><gray>点击加入该队伍")));
+        });
+        return item;
+    }
+
+    public static ItemStack createTeamHelmet(int teamId) {
+        ItemStack item = new ItemStack(Material.LEATHER_HELMET);
+        item.editMeta(LeatherArmorMeta.class, meta -> {
+            if (teamId == 1) {
+                meta.displayName(miniMessage.deserialize("<!i><b><#ff5555>红队战术头盔"));
+                meta.setColor(Color.fromRGB(220, 60, 60));
+            } else {
+                meta.displayName(miniMessage.deserialize("<!i><b><#55aaff>蓝队战术头盔"));
+                meta.setColor(Color.fromRGB(60, 115, 240));
+            }
+            meta.lore(List.of(miniMessage.deserialize("<!i><gray>队伍身份标识与基础护甲（不可脱下）")));
+            meta.setUnbreakable(true);
+            meta.addAttributeModifier(Attribute.ARMOR,
+                    new AttributeModifier(new NamespacedKey(instance, "helmet_" + teamId + "_armor"), 6.0,
+                            AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.HEAD));
+            markBaseItem(meta);
+        });
+        return item;
+    }
+
+    private static void markBaseItem(org.bukkit.inventory.meta.ItemMeta meta) {
+        if (BASE_ITEM_KEY != null) {
+            meta.getPersistentDataContainer().set(BASE_ITEM_KEY, PersistentDataType.BYTE, (byte) 1);
         }
-        player.getInventory().addItem(baseitem_sword);
-        player.getInventory().addItem(arrow);
-        player.getInventory().addItem(bow);
-        player.getInventory().addItem(cooked_beef);
     }
 
-    public static void spawnsand(Location loc){
-        Item item = loc.getWorld().dropItem(loc, sand);
-        item.setVelocity(new Vector(0,0,0.));
+    public static boolean isBaseItem(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta() || BASE_ITEM_KEY == null) {
+            return false;
+        }
+        return item.getItemMeta().getPersistentDataContainer().has(BASE_ITEM_KEY, PersistentDataType.BYTE);
+    }
+
+    public static void giveBaseItems(Player player) {
+        ensureTeamHelmet(player);
+        player.getInventory().setItem(0, baseitem_sword.clone());
+        player.getInventory().setItem(1, bow.clone());
+        player.getInventory().setItem(2, createBeef(16));
+        player.getInventory().setItem(8, createArrow(16));
+    }
+
+    /** 复活时兜底补齐基础装备（不覆盖玩家已购买的石剑/强化弓/胸甲）。 */
+    public static void ensureBaseItems(Player player) {
+        ensureTeamHelmet(player);
+        boolean hasSword = false;
+        boolean hasBow = false;
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (item == null || item.getType().isAir()) continue;
+            if (item.getType() == Material.WOODEN_SWORD || item.getType() == Material.STONE_SWORD
+                    || item.getType() == Material.IRON_SWORD || item.getType() == Material.DIAMOND_SWORD
+                    || item.getType() == Material.NETHERITE_SWORD) {
+                hasSword = true;
+            }
+            if (item.getType() == Material.BOW || item.getType() == Material.CROSSBOW) {
+                hasBow = true;
+            }
+        }
+        if (!hasSword) {
+            player.getInventory().addItem(baseitem_sword.clone());
+        }
+        if (!hasBow) {
+            player.getInventory().addItem(bow.clone());
+        }
+    }
+
+    public static void ensureTeamHelmet(Player player) {
+        Team team = Teammanager.getPlayerTeam(player);
+        if (team == null) return;
+        if (team.equals(Teammanager.sandgame_team_1)) {
+            player.getInventory().setHelmet(baseitem_helmet_1.clone());
+        } else if (team.equals(Teammanager.sandgame_team_2)) {
+            player.getInventory().setHelmet(baseitem_helmet_2.clone());
+        }
+    }
+
+    public static void ensureChunkLoaded(Location loc) {
+        if (loc == null || loc.getWorld() == null) return;
+        int cx = loc.getBlockX() >> 4;
+        int cz = loc.getBlockZ() >> 4;
+        if (!loc.getWorld().isChunkLoaded(cx, cz)) {
+            loc.getWorld().getChunkAt(cx, cz);
+        }
+    }
+
+    public static Location centerDropLocation(Location loc) {
+        Location dropLoc = new Location(loc.getWorld(), loc.getBlockX() + 0.5, loc.getBlockY() + 0.35, loc.getBlockZ() + 0.5);
+        // 若点位方块本身是实心方块，上移至上方空气中防止掉落物卡墙/弹飞
+        if (!dropLoc.getBlock().isPassable()) {
+            dropLoc.add(0, 1.0, 0);
+        }
+        return dropLoc;
+    }
+
+    public static boolean hasUnpickedItemAt(Location loc, double radius) {
+        if (loc == null || loc.getWorld() == null || ITEM_SPAWN_TAG_KEY == null) {
+            return false;
+        }
+        ensureChunkLoaded(loc);
+        Location center = centerDropLocation(loc);
+        for (Item item : center.getWorld().getNearbyEntitiesByType(Item.class, center, radius, radius, radius)) {
+            if (!item.isValid() || item.isDead()) continue;
+            if (item.getPersistentDataContainer().has(ITEM_SPAWN_TAG_KEY, PersistentDataType.BYTE)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void spawnsand(Location loc) {
+        if (loc == null || loc.getWorld() == null) return;
+        ensureChunkLoaded(loc);
+        Location dropLoc = centerDropLocation(loc);
+        Item item = dropLoc.getWorld().dropItem(dropLoc, createSand(1));
+        item.setVelocity(new Vector(0, 0.05, 0));
         item.setGlowing(true);
+        item.customName(miniMessage.deserialize("<b><#e6c35c>金沙"));
+        item.setCustomNameVisible(true);
+        item.setUnlimitedLifetime(true);
+        Sandgame.trackEntity(item);
+        dropLoc.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, dropLoc.clone().add(0, 0.4, 0), 20, 0.4, 0.4, 0.4, 0.05);
+        for (Player p : Sandgame.getSandgamePlayer()) {
+            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.2f);
+        }
         instance.getServer().broadcast(Sandgame.sand_spawn_msg);
     }
 
-    public static void spawnitem(Location loc){
-        Item item = loc.getWorld().dropItem(loc, getrandomItem());
-        item.setVelocity(new Vector(0,0,0.));
+    public static void spawnitem(Location loc) {
+        spawnitem(loc, "道具生成点");
+    }
+
+    /**
+     * 在道具生成点尝试生成随机道具：
+     * 若范围内已有未拾取的生成器道具，则跳过本轮生成且不发送提示（返回 false）。
+     */
+    public static boolean spawnitem(Location loc, String pointLabel) {
+        if (loc == null || loc.getWorld() == null || canspawnitems.isEmpty()) return false;
+        ensureChunkLoaded(loc);
+        if (!SandgameRules.shouldSpawnItemAtPoint(hasUnpickedItemAt(loc, Sandgame.config.itemSpawnCheckRadius))) {
+            return false;
+        }
+
+        Location dropLoc = centerDropLocation(loc);
+        ItemStack stack = getrandomItem();
+        Item item = dropLoc.getWorld().dropItem(dropLoc, stack);
+        item.setVelocity(new Vector(0, 0.03, 0));
         item.setGlowing(true);
+        if (ITEM_SPAWN_TAG_KEY != null) {
+            // 仅在实体 PDC 打标签，玩家拾取后再丢弃不会误阻塞生成器
+            item.getPersistentDataContainer().set(ITEM_SPAWN_TAG_KEY, PersistentDataType.BYTE, (byte) 1);
+        }
+        String plainName = stack.getType().name();
+        if (stack.hasItemMeta() && stack.getItemMeta().hasDisplayName()) {
+            Component display = stack.getItemMeta().displayName();
+            if (display != null) {
+                item.customName(display);
+                item.setCustomNameVisible(true);
+                plainName = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(display);
+            }
+        }
+        Sandgame.trackEntity(item);
+        dropLoc.getWorld().spawnParticle(Particle.END_ROD, dropLoc.clone().add(0, 0.4, 0), 14, 0.3, 0.3, 0.3, 0.04);
+        for (Player p : Sandgame.getSandgamePlayer()) {
+            p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.55f, 1.35f);
+        }
+        instance.getServer().broadcast(Sandgame.config.prefixed("item_spawn",
+                SandgameConfig.unparsed("point", pointLabel),
+                SandgameConfig.unparsed("item", plainName)));
+        return true;
     }
 
     private static @NotNull ItemStack getrandomItem() {
-
-        return canspawnitems.get((int)(Math.random()*canspawnitems.size()));
-
+        return canspawnitems.get((int) (Math.random() * canspawnitems.size())).clone();
     }
 
-    public static void spawnmoney(Location loc){
-        Item item = loc.getWorld().dropItem(loc, emerald);
-        item.setVelocity(new Vector(0,0,0.));
+    public static void spawnmoney(Location loc) {
+        if (loc == null || loc.getWorld() == null) return;
+        ensureChunkLoaded(loc);
+        Location dropLoc = centerDropLocation(loc);
+        Item item = dropLoc.getWorld().dropItem(dropLoc, createEmerald(1));
+        item.setVelocity(new Vector(0, 0.04, 0));
         item.setGlowing(true);
+        item.customName(miniMessage.deserialize("<b><green>绿宝石币"));
+        item.setCustomNameVisible(true);
+        Sandgame.trackEntity(item);
     }
 
+    public static Component stripItalic(Component component) {
+        return component;
+    }
 }

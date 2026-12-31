@@ -1,63 +1,151 @@
 package com.mlc.mlcgames.sandgame.menus;
 
+import com.mlc.mlcgames.sandgame.Sandgame;
+import com.mlc.mlcgames.sandgame.core.SandgameRules;
 import com.mlc.mlcgames.sandgame.items.shopmenuitem;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import static com.mlc.mlcgames.Mlcgames.instance;
 import static com.mlc.mlcgames.Mlcgames.miniMessage;
 
+/**
+ * 沙子游戏商店菜单：
+ * 按玩家打开独立视图，动态显示余额、沙库状态、买得起/买不起状态与分类指引。
+ */
 public class ShopMenu {
-    public static Inventory shop_menu;
-    public static void init(){
-        shop_menu = instance.getServer().createInventory(null, 9*6, miniMessage.deserialize("shop_menu"));
 
-        setShopItem(0, shopmenuitem.sand);
-        setShopItem(1, shopmenuitem.stonesword);
-        setShopItem(2, shopmenuitem.beef);
-        setShopItem(3, shopmenuitem.cobweb);
-        setShopItem(4, shopmenuitem.bow);
-        setShopItem(5, shopmenuitem.arrow);
-        setShopItem(6, shopmenuitem.goldenapple);
-        setShopItem(7, shopmenuitem.invispotion);
-        setShopItem(8, shopmenuitem.jumppotion);
-        setShopItem(9, shopmenuitem.speedpotion);
-        setShopItem(10, shopmenuitem.regenpotion);
-        setShopItem(11, shopmenuitem.endpeal);
-        setShopItem(12, shopmenuitem.iron_chestplate);
-        setShopItem(18, shopmenuitem.coingen);
-        setShopItem(19, shopmenuitem.coingenfast);
-        setShopItem(20, shopmenuitem.bomb);
-        setShopItem(21, shopmenuitem.tower);
-        setShopItem(22, shopmenuitem.towerdmg);
-        setShopItem(23, shopmenuitem.towerarmor);
-        setShopItem(24, shopmenuitem.sandgen);
+    public static final int SLOT_INFO = 4;
+    public static final int SLOT_CLOSE = 49;
+
+    // 保留静态引用兼容旧代码
+    public static Inventory shop_menu;
+
+    public static class ShopMenuHolder implements InventoryHolder {
+        private Inventory inventory;
+
+        @Override
+        public @NotNull Inventory getInventory() {
+            return inventory;
+        }
+
+        public void setInventory(Inventory inventory) {
+            this.inventory = inventory;
+        }
     }
 
-    // 展示用物品：在基础 lore 后追加价格与点击购买提示（实际售出仍用 shopmenuitem 的干净基础物品）
-    private static void setShopItem(int slot, ItemStack base){
-        Integer price = shopmenuitem.prices.get(base);
-        if (price == null) {
+    public static void init() {
+        ShopMenuHolder holder = new ShopMenuHolder();
+        shop_menu = Bukkit.createInventory(holder, 54, miniMessage.deserialize("<dark_gray><b>沙子游戏 · 战术商店"));
+        holder.setInventory(shop_menu);
+        render(shop_menu, 0, 0);
+    }
+
+    public static void open(Player player) {
+        int balance = Sandgame.stats.getMoney(player.getUniqueId());
+        int teamId = Sandgame.getTeamId(player);
+        ShopMenuHolder holder = new ShopMenuHolder();
+        Inventory inv = Bukkit.createInventory(holder, 54,
+                miniMessage.deserialize("<dark_gray><b>战术商店 <dark_gray>| <gold>金币: <yellow>" + balance));
+        holder.setInventory(inv);
+        render(inv, balance, teamId);
+        player.openInventory(inv);
+    }
+
+    public static void refreshFor(Player player, Inventory inv) {
+        if (!(inv.getHolder() instanceof ShopMenuHolder)) {
             return;
         }
-        ItemStack display = base.clone();
+        render(inv, Sandgame.stats.getMoney(player.getUniqueId()), Sandgame.getTeamId(player));
+    }
+
+    public static void render(Inventory inv, int balance, int teamId) {
+        ItemStack bg = pane(Material.GRAY_STAINED_GLASS_PANE, " ");
+        ItemStack accent = pane(Material.BLACK_STAINED_GLASS_PANE, " ");
+        for (int i = 0; i < 54; i++) {
+            boolean border = i < 9 || i >= 45 || i % 9 == 0 || i % 9 == 8;
+            inv.setItem(i, border ? accent : bg);
+        }
+
+        // 顶部信息格
+        ItemStack info = new ItemStack(Material.EMERALD);
+        info.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b><gold>我的商店信息"));
+            List<Component> lore = new ArrayList<>();
+            lore.add(miniMessage.deserialize("<!i><gray>当前金币：<yellow><b>" + balance));
+            if (teamId == 1 || teamId == 2) {
+                lore.add(miniMessage.deserialize("<!i><gray>所属队伍：" + Sandgame.teamDisplayName(teamId)));
+                lore.add(miniMessage.deserialize("<!i><gray>己方沙子：<white><b>" + Sandgame.getTeamSandCount(teamId)));
+            }
+            lore.add(Component.empty());
+            lore.add(miniMessage.deserialize("<!i><gray>左键：购买 1 份"));
+            lore.add(miniMessage.deserialize("<!i><dark_gray>Shift + 左键：可连购商品一次买 4 份"));
+            meta.lore(lore);
+        });
+        inv.setItem(SLOT_INFO, info);
+
+        // 左侧分类图标
+        inv.setItem(9, icon(Material.IRON_SWORD, "<gold><b>近战/远程武器", "剑、击退棒、弓与速射强弩"));
+        inv.setItem(18, icon(Material.IRON_CHESTPLATE, "<aqua><b>防具与弹药", "精铁套装与箭矢（头盔保留队色）"));
+        inv.setItem(27, icon(Material.POTION, "<#ff88cc><b>补给与药水", "食物、金苹果、增益药水与珍珠"));
+        inv.setItem(36, icon(Material.OBSIDIAN, "<dark_purple><b>战术设备", "生成器、防御塔、插件、炸弹与蜘蛛网"));
+
+        for (shopmenuitem.ShopEntry entry : shopmenuitem.entries) {
+            inv.setItem(entry.slot(), buildDisplayItem(entry, balance));
+        }
+
+        ItemStack close = new ItemStack(Material.BARRIER);
+        close.editMeta(meta -> meta.displayName(miniMessage.deserialize("<!i><b><red>关闭商店")));
+        inv.setItem(SLOT_CLOSE, close);
+    }
+
+    private static ItemStack buildDisplayItem(shopmenuitem.ShopEntry entry, int balance) {
+        int price = entry.price();
+        boolean affordable = SandgameRules.canAfford(balance, price);
+        int missing = SandgameRules.missingAmount(balance, price);
+
+        ItemStack display = entry.baseItem().clone();
         display.editMeta(meta -> {
             List<Component> lore = new ArrayList<>();
             if (meta.hasLore()) {
                 lore.addAll(Objects.requireNonNull(meta.lore()));
             }
-            lore.add(miniMessage.deserialize("<gray>价格：<yellow><b>" + price));
-            lore.add(miniMessage.deserialize("<green><b>点击购买"));
+            lore.add(Component.empty());
+            lore.add(miniMessage.deserialize("<!i><gray>价格：<yellow><b>" + price + " <gray>金币"));
+            if (affordable) {
+                lore.add(miniMessage.deserialize("<!i><green><b>▶ 点击购买</b>"));
+                if (entry.allowBulkBuy()) {
+                    lore.add(miniMessage.deserialize("<!i><dark_gray>Shift+点击购买 4 份（" + (price * 4) + " 金币）"));
+                }
+            } else {
+                lore.add(miniMessage.deserialize("<!i><red><b>✘ 金币不足</b> <gray>（还差 " + missing + "）"));
+            }
             meta.lore(lore);
         });
-        // 点击时拿到的是展示物品（带价格 lore），故以展示物品为键登记价格与干净基底
-        shopmenuitem.prices.put(display, price);
-        shopmenuitem.sellables.put(display, base);
-        shop_menu.setItem(slot, display);
+        return display;
+    }
+
+    private static ItemStack icon(Material mat, String name, String desc) {
+        ItemStack item = new ItemStack(mat);
+        item.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i>" + name));
+            meta.lore(List.of(miniMessage.deserialize("<!i><gray>" + desc)));
+        });
+        return item;
+    }
+
+    private static ItemStack pane(Material mat, String name) {
+        ItemStack item = new ItemStack(mat);
+        item.editMeta(meta -> meta.displayName(miniMessage.deserialize("<!i>" + name)));
+        return item;
     }
 }

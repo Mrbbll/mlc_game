@@ -157,11 +157,19 @@ public final class ClashUnitGoal {
         ClashTower bestTower = null;
         double bestDist = Double.MAX_VALUE;
         double aggroRadius = Math.max(8.0, unit.spec().range() + 3.0);
+        boolean mustUseBridge = unit.spec().layer() == MoveLayer.GROUND
+                || (unit.spec().layer() == MoveLayer.GROUND_JUMP_RIVER && !map.modifiers().allowRiverJump());
+        RelPos myRel = RelPos.fromWorld(myLoc, map.origin());
 
         // 非 BUILDINGS_ONLY 才索敌敌方单位
         if (filter != TargetFilter.BUILDINGS_ONLY) {
             for (ClashUnit other : registry.unitsInRadius(myLoc.getX(), myLoc.getZ(), aggroRadius, unit.team().opposite())) {
                 if (filter == TargetFilter.GROUND_ONLY && other.isAir()) continue;
+                // 地面近战单位不隔河强行锁定对岸敌军（除非自身已在桥面上），避免被拉着无视河流斜穿
+                if (mustUseBridge && unit.spec().range() < 3.5) {
+                    RelPos otherRel = RelPos.fromWorld(other.location(), map.origin());
+                    if (zones.crossesRiver(myRel, otherRel) && !isOnAnyBridge(myRel, 2.0)) continue;
+                }
                 double d = myLoc.distance(other.location());
                 if (d < bestDist) {
                     bestDist = d;
@@ -229,11 +237,14 @@ public final class ClashUnitGoal {
         MoveLayer layer = unit.spec().layer();
         boolean canJumpRiver = (layer == MoveLayer.GROUND_JUMP_RIVER) && map.modifiers().allowRiverJump();
 
-        if (layer == MoveLayer.GROUND || (layer == MoveLayer.GROUND_JUMP_RIVER && !canJumpRiver)) {
+        boolean mustUseBridge = (layer == MoveLayer.GROUND) || (layer == MoveLayer.GROUND_JUMP_RIVER && !canJumpRiver);
+        boolean wasInRiver = false;
+        if (mustUseBridge) {
             RelPos fromRel = RelPos.fromWorld(cur, map.origin());
             RelPos toRel = RelPos.fromWorld(dest, map.origin());
             boolean crosses = zones.crossesRiver(fromRel, toRel);
             boolean inRiver = zones.isInRiver(fromRel.x(), fromRel.z());
+            wasInRiver = inRiver;
             if (crosses || inRiver) {
                 BridgeSpec bridge = zones.bestBridge(fromRel, toRel);
                 if (bridge != null) {
@@ -250,12 +261,15 @@ public final class ClashUnitGoal {
 
                     if (crosses) {
                         // 未对齐桥通道前先走向近端桥口；一旦对齐或在河道内，单调直奔远端桥口，绝不回头或打转
-                        if (inRiver || perpDist <= 1.2 || fromRel.distanceXZ(nearEntry) <= 0.6) {
+                        if ((inRiver && perpDist <= 2.0) || perpDist <= 1.2 || fromRel.distanceXZ(nearEntry) <= 0.6) {
                             waypoint = farEntry.toWorld(cur.getWorld(), map.origin());
                         } else {
                             waypoint = nearEntry.toWorld(cur.getWorld(), map.origin());
                         }
-                    } else if (inRiver && perpDist <= 2.5) {
+                    } else if (inRiver && perpDist > 2.0) {
+                        // 若被击退/意外落在非桥面的河道内，先向最近桥口靠拢走出河道，不直接涉水横穿
+                        waypoint = nearEntry.toWorld(cur.getWorld(), map.origin());
+                    } else if (inRiver) {
                         // 正在河道内的桥面上，若目标在河对岸方向则先离开河面再拐弯，避免斜穿半砖护栏/滴水石锥
                         double cFrom = map.river().coord(fromRel.x(), fromRel.z());
                         double cTo = map.river().coord(toRel.x(), toRel.z());
@@ -307,6 +321,26 @@ public final class ClashUnitGoal {
             nextZ = adjusted[1];
         }
 
+        // 硬性河岸防涉水钳制：不可跳河的地面单位在陆地上时，绝不允许在桥通道之外跨入河道
+        if (mustUseBridge && !wasInRiver) {
+            double relNextX = nextX - map.origin().x();
+            double relNextZ = nextZ - map.origin().z();
+            double cNext = map.river().coord(relNextX, relNextZ);
+            double rCenter = map.river().center();
+            double rHalf = map.river().halfWidth();
+            if (Math.abs(cNext - rCenter) < rHalf - 0.05 && !isOnAnyBridge(new RelPos(relNextX, 0, relNextZ), 1.8)) {
+                double relCurC = map.river().coord(cur.getX() - map.origin().x(), cur.getZ() - map.origin().z());
+                double side = relCurC >= rCenter ? 1.0 : -1.0;
+                double clampedWorldC = (map.river().axis() == com.mlc.mlcgames.clash.map.MapGeometry.Axis.Z
+                        ? map.origin().z() : map.origin().x()) + rCenter + side * (rHalf + 0.05);
+                if (map.river().axis() == com.mlc.mlcgames.clash.map.MapGeometry.Axis.Z) {
+                    nextZ = clampedWorldC;
+                } else {
+                    nextX = clampedWorldC;
+                }
+            }
+        }
+
         double groundY = resolveGroundY(cur.getWorld(), nextX, nextZ, cur.getY());
         double targetY = unit.isAir() ? groundY + 3.2 : groundY;
         double nextY;
@@ -324,10 +358,22 @@ public final class ClashUnitGoal {
         registry.updateUnitPosition(unit);
     }
 
+    private boolean isOnAnyBridge(RelPos rel, double maxPerpDist) {
+        boolean axisZ = map.river().axis() == com.mlc.mlcgames.clash.map.MapGeometry.Axis.Z;
+        for (BridgeSpec br : map.bridges()) {
+            double perp = axisZ
+                    ? Math.abs(rel.x() - br.center().x())
+                    : Math.abs(rel.z() - br.center().z());
+            if (perp <= maxPerpDist) return true;
+        }
+        return false;
+    }
+
     /** 地面单位绕开部署建筑圆形底座与主防御塔包围盒，若在内部（如法术落点偏心）则平滑推向最近外缘。 */
     private double[] avoidStructuresXZ(ClashUnit unit, double px, double pz, double dx, double dz, Location waypoint) {
         double pad = 0.25;
         double speed = Math.hypot(dx, dz);
+        double hashSide = (unit.id().hashCode() & 1) == 0 ? 1.0 : -1.0;
 
         // 1. 部署建筑圆形避让
         for (BuildingInstance b : registry.allBuildings()) {
@@ -351,19 +397,23 @@ public final class ClashUnitGoal {
                 px = bx + nx * minR;
                 pz = bz + nz * minR;
 
-                // 若当前目标不是该建筑且移动方向正顶着中心，添加顺滑切向滑动绕行
+                // 若目标不是该建筑且移动方向顶着中心，使用稳定不变的切向方向绕行（避免在正后方左右振荡卡死）
                 if (unit.targetBuilding() != b && speed > 1e-4) {
                     double dot = (dx * nx + dz * nz) / speed;
                     if (dot < -0.15) {
                         double tx = -nz, tz = nx;
-                        double toWx = waypoint.getX() - px;
-                        double toWz = waypoint.getZ() - pz;
-                        if (toWx * tx + toWz * tz < 0) {
-                            tx = -tx;
-                            tz = -tz;
+                        double wToCenterX = waypoint.getX() - bx;
+                        double wToCenterZ = waypoint.getZ() - bz;
+                        double align = wToCenterX * tx + wToCenterZ * tz;
+                        double sign;
+                        if (Math.abs(align) > 0.8) {
+                            sign = align > 0 ? 1.0 : -1.0;
+                        } else {
+                            // 单位与目标几乎共线穿过圆心：用单位自身哈希固定一侧，绝不来回翻面
+                            sign = hashSide;
                         }
-                        px += tx * speed * 0.85;
-                        pz += tz * speed * 0.85;
+                        px += tx * sign * speed * 1.15;
+                        pz += tz * sign * speed * 1.15;
                     }
                 }
             }
@@ -383,20 +433,36 @@ public final class ClashUnitGoal {
                 double dBack = pz - minZ;
                 double dFront = maxZ - pz;
                 double minEdge = Math.min(Math.min(dLeft, dRight), Math.min(dBack, dFront));
-                boolean slideX = false;
+                boolean slideX;
                 if (minEdge == dLeft) { px = minX; slideX = false; }
                 else if (minEdge == dRight) { px = maxX; slideX = false; }
                 else if (minEdge == dBack) { pz = minZ; slideX = true; }
                 else { pz = maxZ; slideX = true; }
 
-                // 若目标不是该塔，沿最近侧边朝目的地方向切向绕行，避免顶死塔墙
+                // 若目标不是该塔，基于固定的塔中心坐标/单位哈希选定唯一绕行侧，彻底消除主塔正后方左右卡死
                 if (unit.targetTower() != t && speed > 1e-4) {
+                    double cx = (minX + maxX) * 0.5;
+                    double cz = (minZ + maxZ) * 0.5;
                     if (slideX) {
-                        double dirX = waypoint.getX() >= px ? 1.0 : -1.0;
-                        px += dirX * speed * 0.85;
+                        double dirX;
+                        if (Math.abs(waypoint.getX() - cx) > 1.0) {
+                            dirX = waypoint.getX() > cx ? 1.0 : -1.0;
+                        } else if (Math.abs(px - cx) > 0.25) {
+                            dirX = px > cx ? 1.0 : -1.0;
+                        } else {
+                            dirX = hashSide;
+                        }
+                        px += dirX * speed * 1.15;
                     } else {
-                        double dirZ = waypoint.getZ() >= pz ? 1.0 : -1.0;
-                        pz += dirZ * speed * 0.85;
+                        double dirZ;
+                        if (Math.abs(waypoint.getZ() - cz) > 1.0) {
+                            dirZ = waypoint.getZ() > cz ? 1.0 : -1.0;
+                        } else if (Math.abs(pz - cz) > 0.25) {
+                            dirZ = pz > cz ? 1.0 : -1.0;
+                        } else {
+                            dirZ = hashSide;
+                        }
+                        pz += dirZ * speed * 1.15;
                     }
                 }
             }

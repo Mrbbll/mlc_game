@@ -4,6 +4,7 @@ import com.mlc.mlcgames.Teammanager;
 import com.mlc.mlcgames.sandgame.Sandgame;
 import com.mlc.mlcgames.sandgame.config.SandgameConfig;
 import com.mlc.mlcgames.sandgame.managers.Bossbarmanager;
+import com.mlc.mlcgames.sandgame.managers.DeviceManager;
 import com.mlc.mlcgames.sandgame.managers.Sidebarmanager;
 import com.mlc.mlcgames.sandgame.menus.SandGameMenu;
 import org.bukkit.Sound;
@@ -15,6 +16,7 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
 
 public class Sand_Game_Teamselect_Listener implements Listener {
 
@@ -70,6 +72,14 @@ public class Sand_Game_Teamselect_Listener implements Listener {
             player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.8f, 1.2f);
             SandGameMenu.open(player);
         }
+    }
+
+    @EventHandler
+    public void onChunkLoad(ChunkLoadEvent event) {
+        if (Sandgame.isstart || Sandgame.phase == Sandgame.Phase.STARTING) {
+            return;
+        }
+        DeviceManager.removeTaggedEntitiesInChunk(event.getChunk());
     }
 
     @EventHandler

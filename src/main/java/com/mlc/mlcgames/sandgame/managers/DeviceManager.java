@@ -5,11 +5,14 @@ import com.mlc.mlcgames.sandgame.Sandgame;
 import com.mlc.mlcgames.sandgame.config.SandgameConfig;
 import com.mlc.mlcgames.sandgame.items.itemmanager;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
@@ -17,10 +20,12 @@ import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scoreboard.Team;
@@ -81,6 +86,9 @@ public class DeviceManager {
         }
 
         public void despawn() {
+            if (location != null && location.getWorld() != null) {
+                itemmanager.ensureChunkLoaded(location);
+            }
             if (blockDisplay != null && blockDisplay.isValid()) {
                 blockDisplay.remove();
             }
@@ -101,6 +109,32 @@ public class DeviceManager {
     private static final float UPGRADE_SCALE = 0.36f;
     private static final float ROTATION_STEP = 2.0f;
     private static BukkitRunnable rotationTask;
+    private static NamespacedKey deviceEntityKey;
+
+    private static final List<String> LEGACY_MACHINE_LABELS = List.of(
+            "红队·金币生成器", "蓝队·金币生成器",
+            "红队·沙子生成器", "蓝队·沙子生成器",
+            "红队·防御塔", "蓝队·防御塔"
+    );
+    private static final List<String> LEGACY_HOLOGRAM_LABELS = List.of(
+            "红队沙库", "蓝队沙库",
+            "中央金沙刷新点", "道具生成点", "绿宝石币刷新点"
+    );
+    private static final List<Material> LEGACY_MACHINE_MATERIALS = List.of(
+            Material.EMERALD_BLOCK, Material.SANDSTONE, Material.OBSIDIAN,
+            Material.GOLD_BLOCK, Material.MAGMA_BLOCK, Material.IRON_BLOCK
+    );
+
+    public static NamespacedKey deviceEntityKey() {
+        if (deviceEntityKey == null) {
+            deviceEntityKey = new NamespacedKey(instance, "sandgame_device_entity");
+        }
+        return deviceEntityKey;
+    }
+
+    private static void tagDeviceEntity(Entity entity) {
+        entity.getPersistentDataContainer().set(deviceEntityKey(), PersistentDataType.BYTE, (byte) 1);
+    }
 
     public static int countDevicesForTeam(int teamId) {
         int count = 0;
@@ -136,12 +170,14 @@ public class DeviceManager {
             e.setInterpolationDelay(0);
             e.setInterpolationDuration(1);
             e.setGlowing(true);
+            tagDeviceEntity(e);
         });
         TextDisplay textDisplay = world.spawn(loc.clone().add(0, 2.75, 0), TextDisplay.class, e -> {
             e.setBillboard(Display.Billboard.CENTER);
             e.setAlignment(TextDisplay.TextAlignment.CENTER);
             e.setBackgroundColor(Color.fromARGB(110, 15, 15, 20));
             e.setSeeThrough(false);
+            tagDeviceEntity(e);
         });
 
         Device device = new Device(type, team, teamId, blockDisplay, textDisplay, loc.clone());
@@ -156,13 +192,17 @@ public class DeviceManager {
     // 每秒调用一次（Timer 内）
     public static void tick() {
         for (Device d : new ArrayList<>(devices)) {
+            World world = d.location == null ? null : d.location.getWorld();
+            if (world == null) continue;
+            // 若区块未加载，跳过本轮而非误删内存记录导致机器永久滞留
+            if (!world.isChunkLoaded(d.location.getBlockX() >> 4, d.location.getBlockZ() >> 4)) {
+                continue;
+            }
             if (d.blockDisplay == null || !d.blockDisplay.isValid() || d.textDisplay == null || !d.textDisplay.isValid()) {
                 d.despawn();
                 devices.remove(d);
                 continue;
             }
-            World world = d.location.getWorld();
-            if (world == null) continue;
 
             switch (d.type) {
                 case COIN_GENERATOR -> {
@@ -312,6 +352,7 @@ public class DeviceManager {
             applyRotation(e, d.rotation, UPGRADE_SCALE);
             e.setInterpolationDelay(0);
             e.setInterpolationDuration(1);
+            tagDeviceEntity(e);
         });
         d.upgradeMarkers.put(type, marker);
         return marker;
@@ -470,6 +511,94 @@ public class DeviceManager {
             d.despawn();
         }
         devices.clear();
+        removeTaggedDeviceEntities();
+    }
+
+    /** 清理已加载区块中带有设备标签的残留实体（含重启/崩服后遗留的设备）。 */
+    public static int removeTaggedDeviceEntities() {
+        int removed = 0;
+        NamespacedKey key = deviceEntityKey();
+        for (World world : Sandgame.arenaWorlds()) {
+            for (Display display : world.getEntitiesByClass(Display.class)) {
+                if (display.getPersistentDataContainer().has(key, PersistentDataType.BYTE)) {
+                    display.remove();
+                    removed++;
+                }
+            }
+        }
+        return removed;
+    }
+
+    /** 区块加载时顺手清理此前因未加载而未能删除的残留设备/全息实体。 */
+    public static int removeTaggedEntitiesInChunk(Chunk chunk) {
+        if (chunk == null) return 0;
+        int removed = 0;
+        NamespacedKey devKey = deviceEntityKey();
+        NamespacedKey holoKey = Sandgame.hologramEntityKey();
+        for (Entity entity : chunk.getEntities()) {
+            if (!(entity instanceof Display)) continue;
+            var pdc = entity.getPersistentDataContainer();
+            if (pdc.has(devKey, PersistentDataType.BYTE) || pdc.has(holoKey, PersistentDataType.BYTE)) {
+                entity.remove();
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    /**
+     * 清理旧版本遗留的无标签机器与全息文字。
+     * @param includeStandaloneCubes 是否同时清理已失去文字标签、但材质与缩放完全吻合旧机器的悬浮方块
+     */
+    public static int purgeLegacyDevicesAndHolograms(Location center, double radius, boolean includeStandaloneCubes) {
+        if (center == null || center.getWorld() == null) return 0;
+        World world = center.getWorld();
+        double r = Math.max(5.0, radius);
+        int removed = 0;
+        List<Location> machineLocations = new ArrayList<>();
+
+        for (TextDisplay text : world.getEntitiesByClass(TextDisplay.class)) {
+            if (text.getLocation().distance(center) > r) continue;
+            String plain = PlainTextComponentSerializer.plainText().serialize(text.text());
+            boolean isMachine = LEGACY_MACHINE_LABELS.stream().anyMatch(plain::contains);
+            boolean isHologram = LEGACY_HOLOGRAM_LABELS.stream().anyMatch(plain::contains);
+            if (isMachine || isHologram) {
+                if (isMachine) {
+                    machineLocations.add(text.getLocation().clone());
+                }
+                text.remove();
+                removed++;
+            }
+        }
+
+        for (BlockDisplay bd : world.getEntitiesByClass(BlockDisplay.class)) {
+            if (bd.getLocation().distance(center) > r) continue;
+            Material mat = bd.getBlock().getMaterial();
+            if (!LEGACY_MACHINE_MATERIALS.contains(mat)) continue;
+
+            boolean nearOldMachine = false;
+            for (Location ml : machineLocations) {
+                if (bd.getLocation().distance(ml) <= 2.8) {
+                    nearOldMachine = true;
+                    break;
+                }
+            }
+            if (nearOldMachine) {
+                bd.remove();
+                removed++;
+                continue;
+            }
+            if (includeStandaloneCubes) {
+                Vector3f scale = bd.getTransformation().getScale();
+                boolean looksLikeMain = Math.abs(scale.x - 0.9f) < 0.05f && Math.abs(scale.y - 0.9f) < 0.05f && Math.abs(scale.z - 0.9f) < 0.05f;
+                boolean looksLikeUpgrade = Math.abs(scale.x - 0.38f) < 0.05f && Math.abs(scale.y - 0.38f) < 0.05f && Math.abs(scale.z - 0.38f) < 0.05f;
+                if (looksLikeMain || looksLikeUpgrade) {
+                    bd.remove();
+                    removed++;
+                }
+            }
+        }
+        return removed;
     }
 
     private static void updateDeviceLabel(Device d) {

@@ -11,11 +11,13 @@ import com.mlc.mlcgames.sandgame.managers.Timer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Team;
 
@@ -104,6 +106,33 @@ public class Sandgame {
     public static boolean itemSpawn2Waiting = false;
 
     public static final Sand_Game_Listener sandGameListener = new Sand_Game_Listener();
+    private static NamespacedKey hologramEntityKey;
+
+    public static NamespacedKey hologramEntityKey() {
+        if (hologramEntityKey == null) {
+            hologramEntityKey = new NamespacedKey(instance, "sandgame_hologram_entity");
+        }
+        return hologramEntityKey;
+    }
+
+    public static Set<World> arenaWorlds() {
+        Set<World> worlds = new LinkedHashSet<>();
+        Location[] locs = {
+                ready_loc, team_1_loc, team_2_loc,
+                team_1_sand_loc, team_2_sand_loc, sand_spawn_loc,
+                item_spawn_loc_1, item_spawn_loc_2,
+                money_spawn_loc_1, money_spawn_loc_2, money_spawn_loc_3, money_spawn_loc_4
+        };
+        for (Location loc : locs) {
+            if (loc != null && loc.getWorld() != null) {
+                worlds.add(loc.getWorld());
+            }
+        }
+        if (worlds.isEmpty()) {
+            worlds.add(defaultWorld());
+        }
+        return worlds;
+    }
 
     public static World defaultWorld() {
         if (ready_loc != null && ready_loc.getWorld() != null) {
@@ -138,11 +167,25 @@ public class Sandgame {
 
     public static void clearArenaHolograms() {
         for (TextDisplay display : new ArrayList<>(arenaHolograms)) {
+            if (display != null && display.getLocation().getWorld() != null) {
+                com.mlc.mlcgames.sandgame.items.itemmanager.ensureChunkLoaded(display.getLocation());
+            }
             if (display != null && display.isValid()) {
                 display.remove();
             }
         }
         arenaHolograms.clear();
+
+        // 兜底扫除带全息标签的残留 TextDisplay（重启/重载后遗留）
+        NamespacedKey key = hologramEntityKey();
+        for (World world : arenaWorlds()) {
+            for (TextDisplay text : world.getEntitiesByClass(TextDisplay.class)) {
+                if (text.getPersistentDataContainer().has(key, PersistentDataType.BYTE)) {
+                    text.remove();
+                }
+            }
+        }
+
         team1SandHologram = null;
         team2SandHologram = null;
         centerSpawnHologram = null;

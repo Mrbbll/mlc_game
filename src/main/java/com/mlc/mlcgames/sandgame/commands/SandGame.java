@@ -133,6 +133,10 @@ public class SandGame implements TabExecutor {
                 if (!requireAdmin(sender)) return true;
                 handleGive(sender, args);
             }
+            case "clearold" -> {
+                if (!requireAdmin(sender)) return true;
+                handleClearOld(sender, args);
+            }
             default -> sendHelp(sender);
         }
         return true;
@@ -221,6 +225,29 @@ public class SandGame implements TabExecutor {
                 + " <dark_gray>| <gray>死亡：<white>" + Sandgame.stats.getDeaths(uuid)));
         player.sendMessage(miniMessage.deserialize("<gray>交沙：<yellow>" + Sandgame.stats.getSandDelivered(uuid)
                 + " <dark_gray>| <gray>偷沙：<gold>" + Sandgame.stats.getSandStolen(uuid)));
+    }
+
+    private void handleClearOld(CommandSender sender, String[] args) {
+        boolean includeCubes = args.length >= 2 && args[1].equalsIgnoreCase("all");
+        double radius = 120.0;
+        int radiusIdx = includeCubes ? 2 : 1;
+        if (args.length > radiusIdx) {
+            try {
+                radius = Math.max(5.0, Double.parseDouble(args[radiusIdx]));
+            } catch (NumberFormatException e) {
+                sender.sendMessage(miniMessage.deserialize("<red>半径必须是数字。用法：/sandgame clearold [all] [半径]"));
+                return;
+            }
+        }
+        Location center = (sender instanceof Player p) ? p.getLocation() : Sandgame.sand_spawn_loc;
+        int tagged = DeviceManager.removeTaggedDeviceEntities();
+        Sandgame.clearArenaHolograms();
+        int legacy = DeviceManager.purgeLegacyDevicesAndHolograms(center, radius, includeCubes);
+        sender.sendMessage(miniMessage.deserialize("<green>清理完成！已移除带标签设备 <yellow>" + tagged
+                + " <green>个，旧版残留机器/全息 <yellow>" + legacy + " <green>个（半径 " + (int) radius + " 格）。"));
+        if (!includeCubes) {
+            sender.sendMessage(miniMessage.deserialize("<dark_gray>若仍有失去文字标签的悬浮旧机器方块，可执行 <yellow>/sandgame clearold all " + (int) radius));
+        }
     }
 
     private void handleGive(CommandSender sender, String[] args) {
@@ -353,6 +380,7 @@ public class SandGame implements TabExecutor {
             sender.sendMessage(miniMessage.deserialize("<red>/sandgame setloc <点位> <gray>- 设置脚下为指定点位"));
             sender.sendMessage(miniMessage.deserialize("<red>/sandgame tpto <点位> <gray>- 传送至指定点位"));
             sender.sendMessage(miniMessage.deserialize("<red>/sandgame give <money|sand> <玩家> <数量>"));
+            sender.sendMessage(miniMessage.deserialize("<red>/sandgame clearold [all] [半径] <gray>- 清理旧地图残留机器与全息"));
         }
     }
 
@@ -367,7 +395,7 @@ public class SandGame implements TabExecutor {
         if (args.length == 1) {
             List<String> list = new ArrayList<>(List.of("join", "leave", "team", "stats", "shop", "help"));
             if (sender.hasPermission(ADMIN_PERM)) {
-                list.addAll(List.of("start", "end", "reload", "status", "setloc", "tpto", "give"));
+                list.addAll(List.of("start", "end", "reload", "status", "setloc", "tpto", "give", "clearold"));
             }
             return filterPrefix(list, args[0]);
         }
@@ -376,6 +404,7 @@ public class SandGame implements TabExecutor {
                 case "start" -> filterPrefix(List.of("force"), args[1]);
                 case "setloc", "tpto" -> filterPrefix(LOCATION_KEYS, args[1]);
                 case "give" -> filterPrefix(List.of("money", "sand"), args[1]);
+                case "clearold" -> filterPrefix(List.of("all"), args[1]);
                 default -> List.of();
             };
         }

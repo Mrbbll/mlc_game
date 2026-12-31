@@ -231,6 +231,7 @@ public class start {
             e.setAlignment(TextDisplay.TextAlignment.CENTER);
             e.setBackgroundColor(Color.fromARGB(100, 15, 15, 20));
             e.setSeeThrough(false);
+            e.getPersistentDataContainer().set(Sandgame.hologramEntityKey(), org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
         });
         Sandgame.arenaHolograms.add(display);
         return display;

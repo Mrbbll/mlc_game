@@ -19,7 +19,7 @@ commands:
     description: 僵尸末日
   sandgame:
     description: 沙子游戏
-    usage: /sandgame [join|leave|team|stats|shop|start|end|reload|status|setloc|tpto|give|help]
+    usage: /sandgame [join|leave|team|stats|shop|start|end|reload|status|setloc|tpto|give|clearold|help]
   mlc:
     description: Blue Archive style combat attribute tools
     permission: mlcgames.combat.admin

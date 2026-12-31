@@ -101,6 +101,7 @@ public class end {
         Sandgame.removeTrackedEntities();
 
         for (Block block : Sandgame.player_placed_blocks) {
+            com.mlc.mlcgames.sandgame.items.itemmanager.ensureChunkLoaded(block.getLocation());
             block.setType(Material.AIR);
         }
         Sandgame.player_placed_blocks.clear();

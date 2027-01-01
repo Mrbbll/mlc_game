@@ -250,7 +250,7 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
     }
 
     public void leave(UUID uuid) {
-        spectators.remove(uuid);
+        boolean wasSpectator = spectators.remove(uuid);
         ClashPlayer cp = players.remove(uuid);
         if (cp == null) return;
         Player p = cp.bukkit();
@@ -266,6 +266,10 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
             p.sendMessage(MM.deserialize("<gray>已退出 Clash 并还原状态。</gray>"));
         }
         if (state == GameState.ACTIVE) {
+            if (wasSpectator) {
+                hud.broadcast(players.values(), "<gray>旁观者 " + cp.name() + " 已离开对局。</gray>");
+                return;
+            }
             // 动态重算少打多补速与塔缩放；若某队全空则直接判负
             int red = teamCount(TeamSide.RED);
             int blue = teamCount(TeamSide.BLUE);
@@ -291,19 +295,24 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
         }
         absorbLobbyTeamPlayers();
         if (players.isEmpty()) return false;
-        if (!allowSinglePlayer && players.size() < 2) return false;
+        int combatPlayers = 0;
+        for (ClashPlayer cp : players.values()) {
+            if (!isInSpectatorTeam(cp.name())) combatPlayers++;
+        }
+        if (combatPlayers == 0) return false;
+        if (!allowSinglePlayer && combatPlayers < 2) return false;
         MapTemplate chosen = requestedMapId != null ? mapRegistry.get(requestedMapId) : null;
         if (chosen == null) {
             // 优先采用准备阶段的地图投票结果
             chosen = mapSelector.finalizeWinner();
         }
         if (chosen == null) {
-            List<MapTemplate> pool = mapRegistry.enabledMapsFor(Math.max(2, players.size()));
+            List<MapTemplate> pool = mapRegistry.enabledMapsFor(Math.max(2, combatPlayers));
             if (pool.isEmpty()) pool = mapRegistry.enabledMaps();
             if (pool.isEmpty()) return false;
             chosen = pool.getFirst();
         }
-        this.debugSinglePlayer = allowSinglePlayer && players.size() == 1;
+        this.debugSinglePlayer = allowSinglePlayer && combatPlayers == 1;
         this.activeMap = chosen;
         beginMatch();
         return true;
@@ -523,6 +532,25 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
             teamMap.put(cp.uuid(), side);
             if (side == TeamSide.RED) redCount++;
             else blueCount++;
+        }
+        // 非单人调试模式下，防止所有人误点同一阵营导致 2v0/3v0 开局
+        if (!debugSinglePlayer && (redCount == 0 || blueCount == 0) && (redCount + blueCount) >= 2) {
+            List<ClashPlayer> combatList = new ArrayList<>();
+            for (ClashPlayer cp : players.values()) {
+                if (!spectators.contains(cp.uuid())) combatList.add(cp);
+            }
+            Collections.shuffle(combatList);
+            teamMap.clear();
+            redCount = 0;
+            blueCount = 0;
+            for (ClashPlayer cp : combatList) {
+                TeamSide side = redCount <= blueCount ? TeamSide.RED : TeamSide.BLUE;
+                cp.setTeam(side);
+                teamMap.put(cp.uuid(), side);
+                if (side == TeamSide.RED) redCount++;
+                else blueCount++;
+            }
+            hud.broadcast(players.values(), "<yellow>检测到一侧队伍为空，已自动均衡随机分队。</yellow>");
         }
         for (ClashPlayer cp : players.values()) {
             if (spectators.contains(cp.uuid())) {

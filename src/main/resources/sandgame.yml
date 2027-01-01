@@ -57,6 +57,10 @@ settings:
   max_sand_gen_per_team: 1
   # 出生点/沙库/刷沙点/道具点周围禁止放置设备的半径（格）
   device_no_place_radius: 3.5
+  # 建筑越买越贵：本队每购买 1 次同款建筑涨价的百分比（0 表示关闭涨价）
+  device_price_step_percent: 50
+  # 升级插件（速度/攻击/护甲）是否也随购买次数涨价
+  device_price_include_upgrades: false
   coin_gen_interval: 6
   coin_gen_fast_interval: 3
   sand_gen_interval: 30

@@ -122,6 +122,7 @@ public class start {
         Sandgame.lowSandAlertedTeam2 = false;
         Sandgame.lastWinner = 0;
         Sandgame.stats.clear();
+        Sandgame.resetPurchaseCounts();
         Sandgame.stealTracker1.reset();
         Sandgame.stealTracker2.reset();
         Sandgame.spawnProtectionUntilMs.clear();

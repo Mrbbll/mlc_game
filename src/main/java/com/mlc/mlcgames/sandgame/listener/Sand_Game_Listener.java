@@ -324,8 +324,9 @@ public class Sand_Game_Listener implements Listener {
         shopmenuitem.ShopEntry entry = shopmenuitem.getBySlot(slot);
         if (entry == null) return;
 
+        int teamId = Sandgame.getTeamId(player);
         int qty = (event.isShiftClick() && entry.allowBulkBuy()) ? 4 : 1;
-        int unitPrice = entry.price();
+        int unitPrice = Sandgame.effectivePrice(teamId, entry);
         int totalPrice = unitPrice * qty;
         int balance = Sandgame.stats.getMoney(player.getUniqueId());
 
@@ -339,6 +340,7 @@ public class Sand_Game_Listener implements Listener {
         }
 
         Sandgame.stats.spendMoney(player.getUniqueId(), totalPrice);
+        Sandgame.recordTeamPurchase(teamId, entry.id(), qty);
         int newBalance = Sandgame.stats.getMoney(player.getUniqueId());
 
         for (int i = 0; i < qty; i++) {

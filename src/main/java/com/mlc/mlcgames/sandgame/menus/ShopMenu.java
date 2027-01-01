@@ -100,7 +100,7 @@ public class ShopMenu {
         inv.setItem(36, icon(Material.OBSIDIAN, "<dark_purple><b>战术设备", "生成器、防御塔、插件、炸弹与蜘蛛网"));
 
         for (shopmenuitem.ShopEntry entry : shopmenuitem.entries) {
-            inv.setItem(entry.slot(), buildDisplayItem(entry, balance));
+            inv.setItem(entry.slot(), buildDisplayItem(entry, balance, teamId));
         }
 
         ItemStack close = new ItemStack(Material.BARRIER);
@@ -108,8 +108,10 @@ public class ShopMenu {
         inv.setItem(SLOT_CLOSE, close);
     }
 
-    private static ItemStack buildDisplayItem(shopmenuitem.ShopEntry entry, int balance) {
-        int price = entry.price();
+    private static ItemStack buildDisplayItem(shopmenuitem.ShopEntry entry, int balance, int teamId) {
+        boolean scales = Sandgame.isEscalatingItem(entry.id()) && Sandgame.config.devicePriceStepPercent > 0.0;
+        int bought = scales ? Sandgame.getTeamPurchaseCount(teamId, entry.id()) : 0;
+        int price = Sandgame.effectivePrice(teamId, entry);
         boolean affordable = SandgameRules.canAfford(balance, price);
         int missing = SandgameRules.missingAmount(balance, price);
 
@@ -120,7 +122,12 @@ public class ShopMenu {
                 lore.addAll(Objects.requireNonNull(meta.lore()));
             }
             lore.add(Component.empty());
-            lore.add(miniMessage.deserialize("<!i><gray>价格：<yellow><b>" + price + " <gray>金币"));
+            lore.add(miniMessage.deserialize("<!i><gray>价格：<yellow><b>" + price + " <gray>金币"
+                    + (scales && bought > 0 ? " <dark_gray>(原价 " + entry.price() + ")" : "")));
+            if (scales) {
+                lore.add(miniMessage.deserialize("<!i><dark_gray>本队已购 " + bought + " 次 · 每买 1 次涨价 +"
+                        + trimPercent(Sandgame.config.devicePriceStepPercent) + "%"));
+            }
             if (affordable) {
                 lore.add(miniMessage.deserialize("<!i><green><b>▶ 点击购买</b>"));
                 if (entry.allowBulkBuy()) {
@@ -132,6 +139,10 @@ public class ShopMenu {
             meta.lore(lore);
         });
         return display;
+    }
+
+    private static String trimPercent(double val) {
+        return val == Math.floor(val) ? String.valueOf((int) val) : String.valueOf(val);
     }
 
     private static ItemStack icon(Material mat, String name, String desc) {

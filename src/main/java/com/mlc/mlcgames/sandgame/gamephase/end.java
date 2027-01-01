@@ -69,6 +69,7 @@ public class end {
         // 重置追踪器与临时状态
         Sandgame.stealTracker1.reset();
         Sandgame.stealTracker2.reset();
+        Sandgame.resetPurchaseCounts();
         Sandgame.spawnProtectionUntilMs.clear();
         Sandgame.lastTowerHitByTeam.clear();
         Sandgame.lastTowerTeamId.clear();

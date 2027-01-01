@@ -177,5 +177,16 @@ public final class SandgameRules {
         return noPlaceRadius > 0.0 && distance <= noPlaceRadius;
     }
 
+    /**
+     * 计算建筑递增价格：basePrice * (1 + stepPercent * alreadyBought / 100)。
+     * stepPercent <= 0 或 alreadyBought <= 0 时返回原价。
+     */
+    public static int calculateScaledPrice(int basePrice, int alreadyBought, double stepPercent) {
+        if (basePrice <= 0) return 0;
+        if (alreadyBought <= 0 || stepPercent <= 0.0) return basePrice;
+        double multiplier = 1.0 + (stepPercent * alreadyBought) / 100.0;
+        return (int) Math.max(basePrice, Math.round(basePrice * multiplier));
+    }
+
     public record TeamAssignment(UUID playerId, int teamId) {}
 }

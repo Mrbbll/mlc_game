@@ -53,6 +53,9 @@ public class Sandgame {
 
     public record ReconnectSession(int teamId, long deadlineMs, BukkitTask expireTask) {}
     public static final Map<UUID, ReconnectSession> disconnectedPlayers = new HashMap<>();
+    // 本队本局建筑已购买次数（用于建筑越买越贵）
+    public static final Map<String, Integer> team1PurchaseCounts = new HashMap<>();
+    public static final Map<String, Integer> team2PurchaseCounts = new HashMap<>();
 
     public static final StealProgressTracker stealTracker1 = new StealProgressTracker();
     public static final StealProgressTracker stealTracker2 = new StealProgressTracker();
@@ -227,6 +230,43 @@ public class Sandgame {
         for (Player player : getSandgamePlayer()) {
             player.sendMessage(message);
         }
+    }
+
+    public static void resetPurchaseCounts() {
+        team1PurchaseCounts.clear();
+        team2PurchaseCounts.clear();
+    }
+
+    public static int getTeamPurchaseCount(int teamId, String itemId) {
+        if (itemId == null) return 0;
+        Map<String, Integer> map = teamId == 1 ? team1PurchaseCounts : (teamId == 2 ? team2PurchaseCounts : null);
+        return map == null ? 0 : map.getOrDefault(itemId, 0);
+    }
+
+    public static void recordTeamPurchase(int teamId, String itemId, int qty) {
+        if (itemId == null || qty <= 0) return;
+        Map<String, Integer> map = teamId == 1 ? team1PurchaseCounts : (teamId == 2 ? team2PurchaseCounts : null);
+        if (map != null) {
+            map.put(itemId, map.getOrDefault(itemId, 0) + qty);
+        }
+    }
+
+    public static boolean isEscalatingItem(String itemId) {
+        if (itemId == null) return false;
+        return switch (itemId) {
+            case "coingen", "tower", "sandgen" -> true;
+            case "coingenfast", "towerdmg", "towerarmor" -> config.devicePriceIncludeUpgrades;
+            default -> false;
+        };
+    }
+
+    public static int effectivePrice(int teamId, com.mlc.mlcgames.sandgame.items.shopmenuitem.ShopEntry entry) {
+        int base = entry.price();
+        if (!isEscalatingItem(entry.id()) || config.devicePriceStepPercent <= 0.0) {
+            return base;
+        }
+        int bought = getTeamPurchaseCount(teamId, entry.id());
+        return com.mlc.mlcgames.sandgame.core.SandgameRules.calculateScaledPrice(base, bought, config.devicePriceStepPercent);
     }
 
     public static void clearReconnectSession(UUID uuid) {

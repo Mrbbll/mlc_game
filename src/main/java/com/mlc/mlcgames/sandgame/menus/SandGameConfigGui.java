@@ -245,7 +245,13 @@ public final class SandGameConfigGui {
                 "", "<green>▶ 点击进入"
         )));
 
-        // 第 5 行：常用开关
+        // 第 5 行：建筑涨价与常用开关
+        inv.setItem(36, item(Material.GOLD_BLOCK, "<gold><b>建筑递增涨价</b>", List.of(
+                String.format(Locale.ROOT, "<gray>每次涨价幅度: <yellow>+%.0f%% <dark_gray>(0%%=关闭)", c.devicePriceStepPercent),
+                "<gray>包含升级插件: " + onOff(c.devicePriceIncludeUpgrades),
+                "<dark_gray>按本队本局购买次数累计计算",
+                "", "<green>[左键 -10%]  [右键 +10%]", "<yellow>[Shift+左 切换包含插件]  [Shift+右 重置50%]"
+        )));
         inv.setItem(37, toggleItem("死亡掉落金沙", c.dropSandOnDeath, "阵亡时是否把背包金沙掉落地面"));
         inv.setItem(38, toggleItem("死亡保留基础装备", c.keepBaseItemsOnDeath, "复活时自动兜底木剑/弓/队盔"));
         inv.setItem(39, toggleItem("沙子游戏免疫摔落", c.disableFallDamage, "仅取消玩家事件，不改全局 gamerule"));
@@ -408,6 +414,15 @@ public final class SandGameConfigGui {
                 changed = true;
             }
             case 35 -> { openPrices(player); return; }
+            case 36 -> {
+                if (shift) {
+                    if (right) c.devicePriceStepPercent = 50.0;
+                    else c.devicePriceIncludeUpgrades = !c.devicePriceIncludeUpgrades;
+                } else {
+                    c.devicePriceStepPercent = clampDouble(c.devicePriceStepPercent + (right ? 10.0 : -10.0), 0.0, 500.0);
+                }
+                changed = true;
+            }
             case 37 -> { c.dropSandOnDeath = !c.dropSandOnDeath; changed = true; }
             case 38 -> { c.keepBaseItemsOnDeath = !c.keepBaseItemsOnDeath; changed = true; }
             case 39 -> { c.disableFallDamage = !c.disableFallDamage; changed = true; }

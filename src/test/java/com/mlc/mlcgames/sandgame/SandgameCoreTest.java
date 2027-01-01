@@ -171,4 +171,15 @@ class SandgameCoreTest {
         assertEquals(0, tracker.getElapsedTicks());
         assertFalse(tracker.isStealing());
     }
+
+    @Test
+    void buildingPriceScalesByPurchaseCount() {
+        assertEquals(400, SandgameRules.calculateScaledPrice(400, 0, 50.0));
+        assertEquals(600, SandgameRules.calculateScaledPrice(400, 1, 50.0));
+        assertEquals(800, SandgameRules.calculateScaledPrice(400, 2, 50.0));
+        assertEquals(300, SandgameRules.calculateScaledPrice(300, 0, 50.0));
+        assertEquals(450, SandgameRules.calculateScaledPrice(300, 1, 50.0));
+        // stepPercent = 0 关闭涨价
+        assertEquals(400, SandgameRules.calculateScaledPrice(400, 5, 0.0));
+    }
 }

@@ -55,6 +55,8 @@ public class SandgameConfig {
     public int maxDevicesPerTeam = 6;
     public int maxSandGenPerTeam = 1;
     public double deviceNoPlaceRadius = 3.5;
+    public double devicePriceStepPercent = 50.0;
+    public boolean devicePriceIncludeUpgrades = false;
     public int coinGenInterval = 6;
     public int coinGenFastInterval = 3;
     public int sandGenInterval = 30;
@@ -137,6 +139,8 @@ public class SandgameConfig {
         maxDevicesPerTeam = Math.max(1, cfg.getInt("settings.max_devices_per_team", 6));
         maxSandGenPerTeam = Math.max(1, cfg.getInt("settings.max_sand_gen_per_team", 1));
         deviceNoPlaceRadius = Math.max(0.0, Math.min(12.0, cfg.getDouble("settings.device_no_place_radius", 3.5)));
+        devicePriceStepPercent = Math.max(0.0, Math.min(500.0, cfg.getDouble("settings.device_price_step_percent", 50.0)));
+        devicePriceIncludeUpgrades = cfg.getBoolean("settings.device_price_include_upgrades", false);
         coinGenInterval = Math.max(1, cfg.getInt("settings.coin_gen_interval", 6));
         coinGenFastInterval = Math.max(1, cfg.getInt("settings.coin_gen_fast_interval", 3));
         sandGenInterval = Math.max(1, cfg.getInt("settings.sand_gen_interval", 30));
@@ -188,6 +192,8 @@ public class SandgameConfig {
         cfg.set("settings.max_devices_per_team", maxDevicesPerTeam);
         cfg.set("settings.max_sand_gen_per_team", maxSandGenPerTeam);
         cfg.set("settings.device_no_place_radius", deviceNoPlaceRadius);
+        cfg.set("settings.device_price_step_percent", devicePriceStepPercent);
+        cfg.set("settings.device_price_include_upgrades", devicePriceIncludeUpgrades);
         cfg.set("settings.coin_gen_interval", coinGenInterval);
         cfg.set("settings.coin_gen_fast_interval", coinGenFastInterval);
         cfg.set("settings.sand_gen_interval", sandGenInterval);

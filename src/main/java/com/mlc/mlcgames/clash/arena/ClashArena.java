@@ -263,6 +263,7 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
             previews.remove("aim_range_" + uuid);
             previews.remove("aim_blind_" + uuid);
             cp.snapshot().restore(p);
+            p.setInvulnerable(false);
             p.sendMessage(MM.deserialize("<gray>已退出 Clash 并还原状态。</gray>"));
         }
         if (state == GameState.ACTIVE) {
@@ -804,7 +805,11 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
                 "<gray>" + reason + "</gray>");
         hud.broadcast(players.values(), winSide.miniMessageTag() + "═══ " + winSide.displayName() + " 获胜！═══ "
                 + "<gray>(" + reason + ")</gray>\n" + mvpText);
-        // 结束瞬间将红蓝队玩家还原到准备队伍 clash_prepareteam，方便直接开启下一局
+        // 结束瞬间将红蓝队玩家还原到准备队伍 clash_prepareteam，并立即取消玩家无敌
+        for (ClashPlayer cp : players.values()) {
+            Player p = cp.bukkit();
+            if (p != null && p.isOnline()) p.setInvulnerable(false);
+        }
         moveParticipantsToPrepareTeam(players.values());
     }
 
@@ -829,6 +834,7 @@ public final class ClashArena implements ClashUnitGoal.MatchHooks {
                     Player p = cp.bukkit();
                     if (p != null && p.isOnline()) {
                         cp.snapshot().restore(p);
+                        p.setInvulnerable(false);
                         // 确保退场后不残留 clash 独立计分板
                         if (p.getScoreboard().getObjective("clash") != null) {
                             p.setScoreboard(org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard());

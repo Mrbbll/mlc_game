@@ -4,6 +4,8 @@ import com.mlc.mlcgames.Listener.gamelistener;
 import com.mlc.mlcgames.bank.commmand.BankGameCommand;
 import com.mlc.mlcgames.bank.items.Bankgameloottable;
 import com.mlc.mlcgames.bank.listener.Bankgamelistener;
+import com.mlc.mlcgames.bank.utils.BankInvisibilityArmorInterceptor;
+import com.mlc.mlcgames.bank.utils.BankMimicManager;
 import com.mlc.mlcgames.bank.utils.Bankgamebossbar;
 import com.mlc.mlcgames.bank.utils.Bankgameinit;
 import com.mlc.mlcgames.bank.items.Bankgameitemmanager;
@@ -48,6 +50,8 @@ public class Task {
                 new TypeEffectivenessService(combatConfig), new DamageIndicatorService(instance, damageIndicatorConfig));
 
         //事件注册
+        BankInvisibilityArmorInterceptor.register();
+        BankMimicManager.register();
         Bukkit.getPluginManager().registerEvents(new Bankgamelistener() ,instance);
         Bukkit.getPluginManager().registerEvents(new gamelistener(),instance);
         Bukkit.getPluginManager().registerEvents(new Gunuse(),instance);

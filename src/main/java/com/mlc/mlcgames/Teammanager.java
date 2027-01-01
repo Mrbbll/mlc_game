@@ -60,6 +60,10 @@ public class Teammanager {
 
         bankgame_thiefteam.setOption(Team.Option.NAME_TAG_VISIBILITY,Team.OptionStatus.FOR_OTHER_TEAMS);
         bankgame_policeteam.setOption(Team.Option.NAME_TAG_VISIBILITY,Team.OptionStatus.FOR_OTHER_TEAMS);
+        bankgame_thiefteam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
+        bankgame_policeteam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
+        bankgame_spectateteam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
+        bankgame_prepareteam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
 
         zombieday_team = createTeam("zombieday_team", NamedTextColor.GREEN);
 

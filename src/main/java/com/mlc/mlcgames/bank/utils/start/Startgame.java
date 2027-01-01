@@ -3,6 +3,7 @@ package com.mlc.mlcgames.bank.utils.start;
 import com.mlc.mlcgames.Teammanager;
 import com.mlc.mlcgames.bank.items.Bankgameitemmanager;
 import com.mlc.mlcgames.bank.items.Bankgameloottable;
+import com.mlc.mlcgames.bank.utils.BankMimicManager;
 import com.mlc.mlcgames.bank.utils.Bankgame;
 import com.mlc.mlcgames.bank.utils.Bankgamebossbar;
 import com.mlc.mlcgames.bank.utils.Fillutils;
@@ -50,6 +51,7 @@ public class Startgame {
         bankgame.ispowerbreak = false;
         bankgame.downedPlayers.clear();
         bankgame.laydownSessions.clear();
+        BankMimicManager.getInstance().resetAll();
         bankgame.resetRoundTimers();
         clearTrackedBarrels();
 

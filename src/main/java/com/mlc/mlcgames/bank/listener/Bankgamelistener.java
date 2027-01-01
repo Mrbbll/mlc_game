@@ -7,6 +7,8 @@ import com.mlc.mlcgames.bank.listener.clickprocess.Jobselect;
 import com.mlc.mlcgames.bank.listener.clickprocess.Teamselect;
 import com.mlc.mlcgames.bank.menus.BankConfigMenu;
 import com.mlc.mlcgames.bank.menus.bankmenus;
+import com.mlc.mlcgames.bank.utils.BankInvisibilityArmorInterceptor;
+import com.mlc.mlcgames.bank.utils.BankMimicManager;
 import com.mlc.mlcgames.bank.utils.Bankgame;
 import com.mlc.mlcgames.bank.utils.Setplayerlaydown;
 import com.mlc.mlcgames.bank.utils.end.Endgame;
@@ -24,14 +26,19 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scoreboard.Team;
 
 import java.util.List;
@@ -223,6 +230,8 @@ public class Bankgamelistener implements Listener {
         Team previousTeam = Teammanager.getPlayerTeam(player);
         boolean wasParticipant = bankgame.players.contains(player);
 
+        BankInvisibilityArmorInterceptor.getInstance().showArmor(player);
+        BankMimicManager.getInstance().handleQuit(player);
         Setplayerlaydown laydown = bankgame.laydownSessions.remove(player.getUniqueId());
         if (laydown != null) {
             laydown.forceCancel(player);
@@ -293,6 +302,7 @@ public class Bankgamelistener implements Listener {
                 }
 
                 if (!bankgame.isDowned(player)) {
+                    BankMimicManager.getInstance().undisguise(player, null);
                     new Setplayerlaydown(player);
                 }
 
@@ -388,5 +398,99 @@ public class Bankgamelistener implements Listener {
         }
         bankgame.openedBarrelLocations.add(loc);
         Bankgameloottable.addrandomitem(block);
+    }
+
+    // 抢银行中玩家获得/失去隐身药水时，同步隐藏/恢复盔甲显示
+    @EventHandler
+    public void onInvisibilityChange(EntityPotionEffectEvent event) {
+        if (!bankgame.isStart) {
+            return;
+        }
+        if (!(event.getEntity() instanceof Player player) || !bankgame.players.contains(player)) {
+            return;
+        }
+        if (!PotionEffectType.INVISIBILITY.equals(event.getModifiedType())) {
+            return;
+        }
+        EntityPotionEffectEvent.Action action = event.getAction();
+        if (action == EntityPotionEffectEvent.Action.ADDED || action == EntityPotionEffectEvent.Action.CHANGED) {
+            BankInvisibilityArmorInterceptor.getInstance().hideArmor(player);
+        } else if (action == EntityPotionEffectEvent.Action.REMOVED || action == EntityPotionEffectEvent.Action.CLEARED) {
+            BankInvisibilityArmorInterceptor.getInstance().showArmor(player);
+        }
+    }
+
+    // 模仿画布交互：Shift+右键绑定方块（限一次），普通右键伪装/取消（1 秒冷却）
+    @EventHandler
+    public void onMimicCanvasInteract(PlayerInteractEvent event) {
+        if (!bankgame.isStart) {
+            return;
+        }
+        if (!event.getAction().isRightClick()) {
+            return;
+        }
+        ItemStack item = event.getItem();
+        if (!BankMimicManager.getInstance().isMimicCanvas(item)) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!bankgame.players.contains(player) || bankgame.isDowned(player)) {
+            event.setCancelled(true);
+            return;
+        }
+        // 阻止把画贴到墙上
+        event.setCancelled(true);
+
+        if (player.isSneaking() && event.getClickedBlock() != null) {
+            BankMimicManager.getInstance().handleSelectBlock(player, event.getClickedBlock(), item);
+        } else {
+            BankMimicManager.getInstance().handleToggleDisguise(player);
+        }
+    }
+
+    // 冒险模式下左键挥手识破假方块（不依赖客户端挖掘包）
+    @EventHandler
+    public void onMimicLeftClickExpose(PlayerInteractEvent event) {
+        if (!bankgame.isStart) {
+            return;
+        }
+        if (!event.getAction().isLeftClick()) {
+            return;
+        }
+        if (!BankMimicManager.getInstance().hasActiveDisguises()) {
+            return;
+        }
+        Player clicker = event.getPlayer();
+        if (!bankgame.players.contains(clicker) || bankgame.isDowned(clicker)) {
+            return;
+        }
+        BankMimicManager.getInstance().handleLeftClickExpose(clicker);
+    }
+
+    // 模仿画布移动退出伪装（原地转头不退出）
+    @EventHandler
+    public void onMimicMove(PlayerMoveEvent event) {
+        if (!bankgame.isStart) {
+            return;
+        }
+        if (BankMimicManager.getInstance().isDisguised(event.getPlayer())) {
+            BankMimicManager.getInstance().handleMove(event.getPlayer(), event.getTo());
+        }
+    }
+
+    // 伪装期间受击或攻击自动现形
+    @EventHandler
+    public void onMimicDamage(EntityDamageEvent event) {
+        if (!bankgame.isStart) {
+            return;
+        }
+        if (event.getEntity() instanceof Player victim && BankMimicManager.getInstance().isDisguised(victim)) {
+            BankMimicManager.getInstance().undisguise(victim, "受到攻击，伪装已解除！");
+        }
+        if (event instanceof EntityDamageByEntityEvent byEntity
+                && byEntity.getDamager() instanceof Player attacker
+                && BankMimicManager.getInstance().isDisguised(attacker)) {
+            BankMimicManager.getInstance().undisguise(attacker, "发起攻击，伪装已解除！");
+        }
     }
 }

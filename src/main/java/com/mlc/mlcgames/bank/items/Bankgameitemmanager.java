@@ -1,5 +1,6 @@
 package com.mlc.mlcgames.bank.items;
 
+import com.mlc.mlcgames.bank.utils.BankMimicManager;
 import com.mlc.mlcgames.bank.utils.Jobs;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
@@ -9,6 +10,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
@@ -77,6 +79,7 @@ public class Bankgameitemmanager {
     public static ItemStack wolf_armor;
     public static ItemStack beef;
     public static ItemStack golden_apple;
+    public static ItemStack mimic_canvas;
 
     public static void inititem() {
         // 菜单物品
@@ -198,6 +201,15 @@ public class Bankgameitemmanager {
         wolf_armor = new ItemStack(Material.WOLF_ARMOR, 1);
         beef = new ItemStack(Material.COOKED_BEEF, 8);
         golden_apple = new ItemStack(Material.GOLDEN_APPLE, 1);
+
+        // 小偷专属道具：模仿画布
+        mimic_canvas = createNamedItem(Material.PAINTING, "<!i><#ffd24c><b>模仿画布 <gray>[未绑定]",
+                List.of("<!i><yellow>Shift + 右键方块：<gray>锁定模仿目标（每局仅限一次）",
+                        "<!i><yellow>手持右键：<gray>对齐格子并伪装成目标方块（冷却 1 秒）",
+                        "<!i><gray>移动 / 再次右键 / 被识破：退出伪装"));
+        ItemMeta canvasMeta = mimic_canvas.getItemMeta();
+        canvasMeta.getPersistentDataContainer().set(BankMimicManager.getCanvasKey(), PersistentDataType.BYTE, (byte) 1);
+        mimic_canvas.setItemMeta(canvasMeta);
     }
 
     private static ItemStack createNamedItem(Material material, String name, List<String> loreLines) {
@@ -293,6 +305,7 @@ public class Bankgameitemmanager {
             job = Jobs.sword;
         }
         giveClone(player, beef, 1);
+        giveClone(player, mimic_canvas, 1);
 
         switch (job) {
             case sword -> {

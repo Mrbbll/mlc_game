@@ -2,6 +2,8 @@ package com.mlc.mlcgames.bank.utils.end;
 
 import com.mlc.mlcgames.Gamesidebar;
 import com.mlc.mlcgames.Teammanager;
+import com.mlc.mlcgames.bank.utils.BankInvisibilityArmorInterceptor;
+import com.mlc.mlcgames.bank.utils.BankMimicManager;
 import com.mlc.mlcgames.bank.utils.Fillutils;
 import com.mlc.mlcgames.bank.utils.Gamemode;
 import com.mlc.mlcgames.bank.utils.Setplayerlaydown;
@@ -32,6 +34,10 @@ public class Endgame {
         bankgame.islightbreak2 = false;
         bankgame.ispowerbreak = false;
         bankgame.gameprepared = false;
+
+        // 恢复所有隐身玩家的盔甲显示与模仿画布伪装
+        BankInvisibilityArmorInterceptor.getInstance().clearAll();
+        BankMimicManager.getInstance().resetAll();
 
         // 强制结束所有倒地会话与定时任务
         for (Map.Entry<UUID, Setplayerlaydown> entry : new ArrayList<>(bankgame.laydownSessions.entrySet())) {

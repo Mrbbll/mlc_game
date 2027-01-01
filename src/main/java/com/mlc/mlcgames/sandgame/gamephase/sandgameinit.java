@@ -75,7 +75,7 @@ public class sandgameinit {
             Sandgame.team_2_sand_count = Sandgame.config.initialSand;
             Sandgame.stats.clear();
             Sandgame.phase = Sandgame.hasParticipants() ? Sandgame.Phase.PREPARING : Sandgame.Phase.IDLE;
-            // 重启或重载时自动扫除上次残留的带标签设备与全息文字
+            // 重启或重载时自动扫除上次残留的带标签及旧版无标签设备与全息文字
             com.mlc.mlcgames.sandgame.managers.DeviceManager.cleanup();
             Sandgame.clearArenaHolograms();
         }

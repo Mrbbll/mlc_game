@@ -3,38 +3,46 @@ package com.mlc.mlcgames.bank.listener;
 import com.mlc.mlcgames.Teammanager;
 import com.mlc.mlcgames.bank.items.Bankgameitemmanager;
 import com.mlc.mlcgames.bank.items.Bankgameloottable;
-import com.mlc.mlcgames.bank.utils.end.Endgame;
 import com.mlc.mlcgames.bank.listener.clickprocess.Jobselect;
 import com.mlc.mlcgames.bank.listener.clickprocess.Teamselect;
+import com.mlc.mlcgames.bank.menus.BankConfigMenu;
 import com.mlc.mlcgames.bank.menus.bankmenus;
+import com.mlc.mlcgames.bank.utils.Bankgame;
 import com.mlc.mlcgames.bank.utils.Setplayerlaydown;
+import com.mlc.mlcgames.bank.utils.end.Endgame;
 import io.papermc.paper.event.player.PlayerItemFrameChangeEvent;
-import org.bukkit.*;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
-import org.bukkit.entity.*;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Painting;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scoreboard.Team;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-import static com.mlc.mlcgames.Mlcgames.*;
+import static com.mlc.mlcgames.Mlcgames.bankgame;
+import static com.mlc.mlcgames.Mlcgames.instance;
+import static com.mlc.mlcgames.Mlcgames.miniMessage;
 import static com.mlc.mlcgames.Teammanager.bankgame_policeteam;
 import static com.mlc.mlcgames.Teammanager.bankgame_thiefteam;
-import static com.mlc.mlcgames.bank.Bankgamesidebar.updatesidebar;
 import static com.mlc.mlcgames.bank.listener.clickprocess.Openmenu.Openbankmenu;
-
 
 public class Bankgamelistener implements Listener {
     private final List<Material> disallowblocks = List.of(
@@ -70,318 +78,315 @@ public class Bankgamelistener implements Listener {
             Material.POTTED_OPEN_EYEBLOSSOM
     );
 
-
-
-
     @EventHandler
-    public void onclick(PlayerInteractEvent event){
-        if(!event.getAction().isRightClick()){
+    public void onclick(PlayerInteractEvent event) {
+        if (!event.getAction().isRightClick()) {
             return;
-        }else{
-            if(!bankgame.players.contains(event.getPlayer())){
-                return;
-            }
-            ItemStack itemStack = event.getItem();
-            if(itemStack == null){
-                return;
-            };
-            if(itemStack.getType().equals(Material.ECHO_SHARD)){
-                if(itemStack.getItemMeta().hasItemModel() && Objects.equals(itemStack.getItemMeta().getItemModel(), NamespacedKey.fromString("mlcgames:mlcmenu"))){
-                    //根据玩家所处游戏阶段和队伍打开对应的菜单
-                    Openbankmenu(event.getPlayer(),bankgame.gamemode);
-                }
-            }
+        }
+        if (!bankgame.players.contains(event.getPlayer())) {
+            return;
+        }
+        ItemStack itemStack = event.getItem();
+        if (itemStack == null) {
+            return;
+        }
+        if (itemStack.getType() == Material.ECHO_SHARD
+                && itemStack.hasItemMeta()
+                && itemStack.getItemMeta().hasItemModel()
+                && Objects.equals(itemStack.getItemMeta().getItemModel(), NamespacedKey.fromString("mlcgames:mlcmenu"))) {
+            Openbankmenu(event.getPlayer(), bankgame.gamemode);
         }
     }
-    //倒下禁止交互
+
+    // 倒下禁止交互
     @EventHandler
-    public void onlaydowninteract(PlayerInteractEvent event){
-        if(!bankgame.isStart){
+    public void onlaydowninteract(PlayerInteractEvent event) {
+        if (!bankgame.isStart) {
             return;
         }
-        Player player = event.getPlayer();
-        if(player.hasPotionEffect(PotionEffectType.LUCK)){
+        if (bankgame.isDowned(event.getPlayer())) {
             event.setCancelled(true);
         }
-
     }
-    //防止打开其他东西
+
+    // 防止打开其他容器/方块
     @EventHandler
-    public void onopenotherinv(PlayerInteractEvent event){
-        if(!bankgame.isStart){
+    public void onopenotherinv(PlayerInteractEvent event) {
+        if (!bankgame.isStart) {
             return;
         }
-
         if (event.getClickedBlock() != null && disallowblocks.contains(event.getClickedBlock().getType())) {
             event.setCancelled(true);
         }
     }
 
-    //防止破坏画
+    // 防止破坏画
     @EventHandler
-    public void ondamage(HangingBreakByEntityEvent event){
-        if(!bankgame.isStart){
+    public void ondamage(HangingBreakByEntityEvent event) {
+        if (!bankgame.isStart) {
             return;
         }
-        if(event.getEntity() instanceof Painting){
+        if (event.getEntity() instanceof Painting) {
             event.setCancelled(true);
         }
     }
-    //防止使用物品展示框
+
+    // 防止使用物品展示框
     @EventHandler
-    public void onuseitemframe(PlayerItemFrameChangeEvent event){
-        if(!bankgame.isStart){
+    public void onuseitemframe(PlayerItemFrameChangeEvent event) {
+        if (!bankgame.isStart) {
             return;
         }
         event.setCancelled(true);
     }
 
-    //召唤狗事件
+    // 召唤狗事件（修复未取消原版刷怪蛋导致双倍刷狼的问题）
     @EventHandler
-    public void onusespawnegg(PlayerInteractEvent event){
-        if(!bankgame.isStart){
+    public void onusespawnegg(PlayerInteractEvent event) {
+        if (!bankgame.isStart) {
             return;
         }
-        if(!event.getAction().isRightClick() || event.getClickedBlock() == null || event.getItem() == null){
+        if (!event.getAction().isRightClick() || event.getClickedBlock() == null || event.getItem() == null) {
             return;
         }
-        if (event.getItem().getType().equals(Bankgameitemmanager.wolfspawnegg.getType())) {
+        if (bankgame.isDowned(event.getPlayer())) {
+            return;
+        }
+        if (event.getItem().getType() == Bankgameitemmanager.wolfspawnegg.getType()) {
+            event.setCancelled(true);
             Block block = event.getClickedBlock();
-            Location location = block.getLocation().add(0.5,1,0.5);
+            Location location = block.getLocation().add(0.5, 1, 0.5);
             Entity entity = location.getWorld().spawnEntity(location, EntityType.WOLF);
             Wolf wolf = (Wolf) entity;
+            wolf.addScoreboardTag(Bankgame.ENTITY_TAG);
             wolf.setTamed(true);
             wolf.setOwner(event.getPlayer());
-            Teammanager.addentityToTeam(Teammanager.getPlayerTeam(event.getPlayer()),wolf);
-
+            Team playerTeam = Teammanager.getPlayerTeam(event.getPlayer());
+            if (playerTeam != null) {
+                Teammanager.addentityToTeam(playerTeam, wolf);
+            }
             wolf.setAdult();
-
-            wolf.getEquipment().setChestplate(Bankgameitemmanager.wolf_armor);
-            event.getItem().setAmount(event.getItem().getAmount()-1);
+            if (wolf.getEquipment() != null) {
+                wolf.getEquipment().setChestplate(Bankgameitemmanager.wolf_armor.clone());
+            }
+            event.getItem().setAmount(event.getItem().getAmount() - 1);
         }
     }
 
-
-
     @EventHandler
-    public void inventoryclick(InventoryClickEvent event){
-        if(bankgame.isStart){
+    public void inventoryclick(InventoryClickEvent event) {
+        // 先处理游戏内配置菜单（任何游戏阶段都可操作）
+        if (event.getInventory().getHolder() instanceof BankConfigMenu.BankConfigHolder) {
+            BankConfigMenu.handleClick(event);
             return;
-        }
-        if(event.getClickedInventory()==null){
-            return;
-        }
-        Player player = (Player) event.getWhoClicked();
-        if(event.getClickedInventory().equals(bankmenus.bankmenu)){
-//            player.sendMessage("你点击了选队菜单");
-            ItemStack itemStack = event.getCurrentItem();
-            if(itemStack == null){
-                return;
-            }else {
-                Teamselect.selectteam(itemStack,player);
-            }
-            event.setCancelled(true);
-            return;
-        }
-        else if(event.getClickedInventory().equals(bankmenus.policemenu)){
-//            player.sendMessage("你点击了警察职业选择菜单");
-            ItemStack itemStack = event.getCurrentItem();
-            if(itemStack == null){
-                return;}
-            else {
-                Jobselect.selectplicejob(itemStack,player);
-                event.setCancelled(true);
-            }
-        }
-        else if(event.getClickedInventory().equals(bankmenus.thiefmenu)){
-//            player.sendMessage("你点击了小偷职业选择菜单");
-            ItemStack itemStack = event.getCurrentItem();
-            if(itemStack == null){
-                return;}
-            else {
-                Jobselect.selectthiefjob(itemStack,player);
-                event.setCancelled(true);
-            }
         }
 
-    }
-
-    @EventHandler
-    public void onquit(PlayerQuitEvent event){
-        Player player = event.getPlayer();
-        Teammanager.removePlayerFromTeam(player);
-        bankgame.players.remove(player);
         if (bankgame.isStart) {
-            //保证有金条
-            if(player.getInventory().contains(Bankgameitemmanager.golditem)){
-                player.getInventory().remove(Bankgameitemmanager.golditem);
-                player.dropItem(Bankgameitemmanager.golditem);
-            }
+            return;
+        }
 
-            //最后一个玩家则停止游戏
-            boolean isteamenpty = true;
-            Team team = Teammanager.getPlayerTeam(player);
-            for(String string :team.getEntries()){
-                //如果没或者玩家，直接结束游戏
-                Player player1 = Bukkit.getPlayer(string);
-                    if(player1!=null && player1.getGameMode()!=GameMode.SPECTATOR){
-                    isteamenpty = false;
-                }
-            }
-            if(isteamenpty){
-                if(team.equals(bankgame_policeteam)){
-                    bankgame.thiefscore += 1000;
-                }else if(team.equals(bankgame_thiefteam)){
-                    bankgame.policescore += 1000;
-                }
-                Endgame.endgame();
-                return;
-            }
+        Inventory topInv = event.getView().getTopInventory();
+        boolean isBankMenu = topInv.equals(bankmenus.bankmenu)
+                || topInv.equals(bankmenus.policemenu)
+                || topInv.equals(bankmenus.thiefmenu);
+        if (!isBankMenu) {
+            return;
+        }
 
-            bankgame.players.remove(player);
-            Teammanager.removePlayerFromTeam(player);
+        // 防止玩家通过 shift-click 或拖拽拿走/塞入菜单物品
+        event.setCancelled(true);
+
+        if (event.getClickedInventory() == null || !event.getClickedInventory().equals(topInv)) {
+            return;
+        }
+        if (!(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+        ItemStack itemStack = event.getCurrentItem();
+        if (itemStack == null) {
+            return;
+        }
+
+        if (topInv.equals(bankmenus.bankmenu)) {
+            Teamselect.selectteam(itemStack, player);
+        } else if (topInv.equals(bankmenus.policemenu)) {
+            Jobselect.selectplicejob(itemStack, player);
+        } else if (topInv.equals(bankmenus.thiefmenu)) {
+            Jobselect.selectthiefjob(itemStack, player);
+        }
+    }
+
+    @EventHandler
+    public void onquit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        // 修复：先获取原队伍再移除，避免 team 为 null 触发 NPE
+        Team previousTeam = Teammanager.getPlayerTeam(player);
+        boolean wasParticipant = bankgame.players.contains(player);
+
+        Setplayerlaydown laydown = bankgame.laydownSessions.remove(player.getUniqueId());
+        if (laydown != null) {
+            laydown.forceCancel(player);
+        }
+        bankgame.downedPlayers.remove(player.getUniqueId());
+        bankgame.playerJobs.remove(player);
+        bankgame.players.remove(player);
+        Teammanager.removePlayerFromTeam(player);
+
+        if (bankgame.isStart && wasParticipant) {
+            // 保证离线玩家手中的金条掉落在原地
+            dropSpecialItems(player);
             player.getInventory().clear();
             player.updateInventory();
 
+            if (previousTeam != null && (previousTeam.equals(bankgame_policeteam) || previousTeam.equals(bankgame_thiefteam))) {
+                boolean isTeamEmpty = true;
+                for (String name : previousTeam.getEntries()) {
+                    Player member = Bukkit.getPlayer(name);
+                    if (member != null && member.isOnline() && member.getGameMode() != GameMode.SPECTATOR && !bankgame.isDowned(member)) {
+                        isTeamEmpty = false;
+                        break;
+                    }
+                }
+                if (isTeamEmpty) {
+                    if (previousTeam.equals(bankgame_policeteam)) {
+                        bankgame.thiefscore += 1000;
+                    } else if (previousTeam.equals(bankgame_thiefteam)) {
+                        bankgame.policescore += 1000;
+                    }
+                    Endgame.endgame();
+                }
+            }
         }
-
     }
 
     @EventHandler
-    public void onjoin(PlayerJoinEvent event){
+    public void onjoin(PlayerJoinEvent event) {
         if (bankgame.isStart) {
             Player player = event.getPlayer();
-            player.setRespawnLocation(bankgame.lobbyLocation);
+            if (bankgame.lobbyLocation != null && bankgame.lobbyLocation.getWorld() != null) {
+                player.setRespawnLocation(bankgame.lobbyLocation, true);
+            }
             player.setGameMode(GameMode.SPECTATOR);
-            player.teleport(bankgame.spectatelocation);
+            if (bankgame.spectatelocation != null && bankgame.spectatelocation.getWorld() != null) {
+                player.teleport(bankgame.spectatelocation);
+            }
         }
-
     }
 
-
     @EventHandler
-    public void ondead(PlayerDeathEvent event){
-        if(bankgame.isStart){
-            Player player = event.getPlayer();
-//            if(event.getDamageSource().getCausingEntity() instanceof Player causer){
-//                event.deathMessage(miniMessage.deserialize( "<head:"+ causer.getName() + "> " + " <b>KILL<red> ❌ -><reset> " + " <head:"+ player.getName() + ">"));
-//            }
+    public void ondead(PlayerDeathEvent event) {
+        if (!bankgame.isStart) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!bankgame.players.contains(player)) {
+            return;
+        }
 
-            switch (bankgame.gamemode){
-                case thiefvspolice -> {
-                    event.setCancelled(true);
-                    if(event.getDamageSource().getCausingEntity() instanceof Player causer){
-                        instance.getServer().broadcast(miniMessage.deserialize( "<head:"+ causer.getName() + "> " + " <b>KILL<red> ❌ -><reset> " + " <head:"+ player.getName() + ">"));
-                    }else {
-                        instance.getServer().broadcast(miniMessage.deserialize("<b><red> ❌  <head:"+ player.getName() + "> "));
-                    }
+        switch (bankgame.gamemode) {
+            case thiefvspolice -> {
+                event.setCancelled(true);
+                if (event.getDamageSource().getCausingEntity() instanceof Player causer) {
+                    instance.getServer().broadcast(miniMessage.deserialize("<head:" + causer.getName() + "> <b>KILL<red> ❌ -><reset> <head:" + player.getName() + ">"));
+                } else {
+                    instance.getServer().broadcast(miniMessage.deserialize("<b><red> ❌ <head:" + player.getName() + ">"));
+                }
 
-                    if(!player.hasPotionEffect(PotionEffectType.LUCK)){
-                        new Setplayerlaydown(player);
-                    }
+                if (!bankgame.isDowned(player)) {
+                    new Setplayerlaydown(player);
+                }
 
-                    //副手检测
-                    ItemStack offhand = player.getInventory().getItemInOffHand();
-                    if(offhand.equals(Bankgameitemmanager.golditem)){
-                        player.getInventory().setItemInOffHand(null);
-                        player.dropItem(offhand);
-                    } else if (offhand.equals(Bankgameloottable.key)) {
-                        player.getInventory().setItemInOffHand(null);
-                        player.dropItem(offhand);
-                    } else if (offhand.getType().equals(Material.EMERALD)) {
-                        player.getInventory().setItemInOffHand(null);
-                        player.dropItem(offhand);
-                    } else if (offhand.equals(Bankgameloottable.diamond)) {
-                        player.getInventory().setItemInOffHand(null);
-                        player.dropItem(offhand);
-                    }
+                dropSpecialItems(player);
 
-                    ItemStack[] items = player.getInventory().getContents();
-                    //物品栏检测
-                    for(ItemStack itemStack : items){
-                        if(itemStack == null){
-                            continue;
-                        }
-                        if(itemStack.equals(Bankgameitemmanager.golditem)){
-                            player.getInventory().remove(itemStack);
-                            player.dropItem(itemStack);
-                        } else if (itemStack.equals(Bankgameloottable.key)) {
-                            player.getInventory().remove(itemStack);
-                            player.dropItem(itemStack);
-                        } else if (itemStack.getType().equals(Material.EMERALD)) {
-                            player.getInventory().remove(itemStack);
-                            player.dropItem(itemStack);
-                        } else if (itemStack.getType().equals(Material.DIAMOND)) {
-                            player.getInventory().remove(itemStack);
-                            player.dropItem(itemStack);
+                if (Teammanager.isPlayerInTeam(player, bankgame_thiefteam)) {
+                    bankgame.policescore += 1;
+                }
+
+                Team team = Teammanager.getPlayerTeam(player);
+                if (team != null && (team.equals(bankgame_policeteam) || team.equals(bankgame_thiefteam))) {
+                    boolean isTeamEmpty = true;
+                    for (String name : team.getEntries()) {
+                        Player member = Bukkit.getPlayer(name);
+                        if (member != null && member.isOnline() && !bankgame.isDowned(member)) {
+                            isTeamEmpty = false;
+                            break;
                         }
                     }
-
-//                    if(Teammanager.isPlayerInTeam(player, bankgame_policeteam)){
-//                        bankgame.thiefscore+=1;
-
-                    if(Teammanager.isPlayerInTeam(player, bankgame_thiefteam)){
-                        bankgame.policescore+=1;
-                    }
-
-                    //如果没或者玩家，直接结束游戏
-                    boolean isteamenpty = true;
-                    Team team = Teammanager.getPlayerTeam(player);
-                    for(String string :team.getEntries()){
-                        Player player1 = Bukkit.getPlayer(string);
-                        if(player1!=null && !player1.hasPotionEffect(PotionEffectType.LUCK)){
-                            isteamenpty = false;
-                        }
-                    }
-                    if(isteamenpty){
-                        if(team.equals(bankgame_policeteam)){
-                            bankgame.thiefscore += 2000;
-                        }else if(team.equals(bankgame_thiefteam)){
-                            bankgame.policescore += 2000;
+                    if (isTeamEmpty) {
+                        if (team.equals(bankgame_policeteam)) {
+                            bankgame.thiefscore += bankgame.requirescore;
+                        } else if (team.equals(bankgame_thiefteam)) {
+                            bankgame.policescore += bankgame.requirescore;
                         }
                         Endgame.endgame();
-                        player.teleportAsync(bankgame.bankgameLocation);
-                    }
-                }
-                case thiefvsthief -> {
-                    if(event.getDamageSource().getCausingEntity() instanceof Player causer){
-                        event.deathMessage(miniMessage.deserialize( "<head:"+ causer.getName() + "> " + " <b>KILL<red> ❌ -><reset> " + " <head:"+ player.getName() + ">"));
-                    }
-                    if(Teammanager.isPlayerInTeam(player, bankgame_policeteam)){
-                        bankgame.thiefscore+=10;
-
-                    }else if(Teammanager.isPlayerInTeam(player, bankgame_thiefteam)){
-                        bankgame.policescore+=10;
+                        if (bankgame.bankgameLocation != null && bankgame.bankgameLocation.getWorld() != null) {
+                            player.teleportAsync(bankgame.bankgameLocation);
+                        }
                     }
                 }
             }
+            case thiefvsthief -> {
+                if (event.getDamageSource().getCausingEntity() instanceof Player causer) {
+                    event.deathMessage(miniMessage.deserialize("<head:" + causer.getName() + "> <b>KILL<red> ❌ -><reset> <head:" + player.getName() + ">"));
+                }
+                if (Teammanager.isPlayerInTeam(player, bankgame_policeteam)) {
+                    bankgame.thiefscore += 10;
+                } else if (Teammanager.isPlayerInTeam(player, bankgame_thiefteam)) {
+                    bankgame.policescore += 10;
+                }
+            }
         }
+    }
+
+    private void dropSpecialItems(Player player) {
+        // 副手检测（修复堆叠钻石 equals 失败导致不掉落的问题）
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        if (isDroppableSpecialItem(offhand)) {
+            player.getInventory().setItemInOffHand(null);
+            player.dropItem(offhand);
+        }
+
+        // 物品栏检测
+        ItemStack[] items = player.getInventory().getContents();
+        for (int i = 0; i < items.length; i++) {
+            ItemStack itemStack = items[i];
+            if (isDroppableSpecialItem(itemStack)) {
+                player.getInventory().setItem(i, null);
+                player.dropItem(itemStack);
+            }
+        }
+    }
+
+    private boolean isDroppableSpecialItem(ItemStack item) {
+        if (item == null || item.getType() == Material.AIR) {
+            return false;
+        }
+        return item.isSimilar(Bankgameitemmanager.golditem)
+                || item.isSimilar(Bankgameloottable.key)
+                || item.getType() == Material.EMERALD
+                || item.getType() == Material.DIAMOND;
     }
 
     @EventHandler
-    public void onplayeropenchest(PlayerInteractEvent event){
-        if(!bankgame.isStart){
+    public void onplayeropenchest(PlayerInteractEvent event) {
+        if (!bankgame.isStart) {
             return;
         }
-        if(!event.getAction().isRightClick()){
+        if (!event.getAction().isRightClick()) {
             return;
         }
-        if(event.getClickedBlock()==null){
+        Block block = event.getClickedBlock();
+        if (block == null || block.getType() != Material.BARREL) {
             return;
         }
-        if(event.getClickedBlock().getType()!=Material.BARREL){
+        // 使用坐标集合记录本局已搜刮的木桶，不再生成隐身 ItemDisplay 实体
+        Location loc = block.getLocation();
+        String key = (loc.getWorld() != null ? loc.getWorld().getName() : "world")
+                + "," + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ();
+        if (!bankgame.lootedBarrels.add(key)) {
             return;
         }
-        for (Entity entity : event.getClickedBlock().getLocation().getNearbyEntities(0.1,0.1,0.1)){
-            if(entity instanceof ItemDisplay){
-                return;
-            }
-        }
-        //往里面加随机物品
-        Bankgameloottable.addrandomitem(event.getClickedBlock());
-        //在附近生成标记
-        event.getClickedBlock().getLocation().getWorld().spawnEntity(event.getClickedBlock().getLocation(), EntityType.ITEM_DISPLAY);
-
+        bankgame.openedBarrelLocations.add(loc);
+        Bankgameloottable.addrandomitem(block);
     }
-
 }

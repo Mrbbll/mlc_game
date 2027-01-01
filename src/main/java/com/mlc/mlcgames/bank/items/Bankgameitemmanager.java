@@ -18,18 +18,18 @@ import static com.mlc.mlcgames.Mlcgames.bankgame;
 import static com.mlc.mlcgames.Mlcgames.miniMessage;
 
 public class Bankgameitemmanager {
-    //菜单物品
+    // 菜单物品
     public static ItemStack bankgamemenu;
-    //金库内物品
+    // 金库内物品
     public static ItemStack golditem;
 
-    //队伍选择物品
+    // 队伍选择物品
     public static ItemStack whiteconcrete;
     public static ItemStack lightblueconcrete;
     public static ItemStack redconcrete;
     public static ItemStack netheritesword;
 
-    //职业菜单显示物品
+    // 职业菜单显示物品
     public static ItemStack police_stonesword;
     public static ItemStack police_crossbow;
     public static ItemStack police_woodenaxe;
@@ -42,7 +42,7 @@ public class Bankgameitemmanager {
     public static ItemStack thief_wolfspawnegg;
     public static ItemStack thief_bow;
 
-    //武器物品
+    // 武器与装备模板
     public static ItemStack shield;
     public static ItemStack arrow;
     public static ItemStack spectral_arrow;
@@ -78,460 +78,261 @@ public class Bankgameitemmanager {
     public static ItemStack beef;
     public static ItemStack golden_apple;
 
-
-
-    public static void inititem(){
-        ////菜单物品
+    public static void inititem() {
+        // 菜单物品
         bankgamemenu = new ItemStack(Material.ECHO_SHARD);
         ItemMeta itemMeta = bankgamemenu.getItemMeta();
+        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#fffb00>抢银行菜单"));
         itemMeta.setItemModel(NamespacedKey.fromString("mlcgames:mlcmenu"));
         bankgamemenu.setItemMeta(itemMeta);
 
-        //金库内物品
+        // 金库内物品
         golditem = new ItemStack(Material.GOLD_INGOT);
         itemMeta = golditem.getItemMeta();
         itemMeta.displayName(miniMessage.deserialize("<!i><#ffc403>金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条"));
-        List<Component> lore = List.of(miniMessage.deserialize("<!i><#ffc403>金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条"));
-        itemMeta.lore(lore);
+        itemMeta.lore(List.of(miniMessage.deserialize("<!i><#ffc403>金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条金条")));
         golditem.setItemMeta(itemMeta);
 
-        //队伍选择物品
-        whiteconcrete = new ItemStack(Material.WHITE_CONCRETE);
-        itemMeta = whiteconcrete.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i>旁观"));
-        whiteconcrete.setItemMeta(itemMeta);
+        // 队伍选择物品
+        whiteconcrete = createNamedItem(Material.WHITE_CONCRETE, "<!i>旁观",
+                List.of("<!i><gray>以旁观模式观看本局游戏"));
+        lightblueconcrete = createNamedItem(Material.LIGHT_BLUE_CONCRETE, "<!i><#0de3ff>蓝队",
+                List.of("<!i><#0de3ff>警察vs小偷模式下为【警察队】"));
+        redconcrete = createNamedItem(Material.RED_CONCRETE, "<!i><#ff5340>红队",
+                List.of("<!i><#ff5340>警察vs小偷模式下为【小偷队】"));
+        netheritesword = createNamedItem(Material.NETHERITE_SWORD, "<!i><bold>开始选职业",
+                List.of("<!i><bold><#fffb00>需要管理员权限"));
 
-        lightblueconcrete = new ItemStack(Material.LIGHT_BLUE_CONCRETE);
-        itemMeta = lightblueconcrete.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><#0de3ff>蓝队"));
-        lore = List.of(miniMessage.deserialize("<!i><#0de3ff>如果有警察队，则这队是警察"));
-        itemMeta.lore(lore);
-        lightblueconcrete.setItemMeta(itemMeta);
+        // 警察职业菜单显示物品（附装备说明）
+        police_stonesword = createNamedItem(Material.STONE_SWORD, "<!i><bold><#2efff8>全副武装的警察",
+                List.of("<!i><gray>武器：铁剑 + 防爆盾 + 弓(12箭)",
+                        "<!i><gray>防具：全套钻石甲",
+                        "<!i><gray>补给：金苹果×6、牛排×48"));
+        police_crossbow = createNamedItem(Material.CROSSBOW, "<!i><bold><#ffd342>带远程攻击上debuff的警察",
+                List.of("<!i><gray>武器：石剑 + 快速装填II弩",
+                        "<!i><gray>弹药：光灵箭×48、迟缓箭×16",
+                        "<!i><gray>防具：全套钻石甲 | 金苹果×2、牛排×48"));
+        police_woodenaxe = createNamedItem(Material.WOODEN_AXE, "<!i><bold><#d16eff>爱上debuff的警察",
+                List.of("<!i><gray>武器：石斧",
+                        "<!i><gray>药水：治疗×2、虚弱×2、伤害×2",
+                        "<!i><gray>防具：全套钻石甲 | 金苹果×3、牛排×48"));
+        police_wolfspawnegg = createNamedItem(Material.WOLF_SPAWN_EGG, "<!i><bold><#ff3d6e>喜欢养狗的警察",
+                List.of("<!i><gray>武器：石剑 + 警犬刷怪蛋×4 + 狼铠×4",
+                        "<!i><gray>防具：全套钻石甲 | 金苹果×1、牛排×48"));
+        police_bow = createNamedItem(Material.BOW, "<!i><bold><#99ff1c>远程攻击的警察",
+                List.of("<!i><gray>武器：弓(60箭) + 石剑",
+                        "<!i><gray>防具：全套钻石甲 | 金苹果×2、牛排×48"));
 
-        redconcrete = new ItemStack(Material.RED_CONCRETE);
-        itemMeta = redconcrete.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><#ff5340>红队"));
-        lore = List.of(miniMessage.deserialize("<!i><#ff5340>如果有警察队，则这队是小偷"));
-        itemMeta.lore(lore);
-        redconcrete.setItemMeta(itemMeta);
+        // 小偷职业菜单显示物品（附装备说明）
+        thief_stonesword = createNamedItem(Material.STONE_SWORD, "<!i><bold><#2efff8>喜欢打架的贼",
+                List.of("<!i><gray>武器：石剑 + 弓(6箭)",
+                        "<!i><gray>防具：铁头+铁胸+皮革护腿+皮革靴",
+                        "<!i><gray>补给：牛排×8"));
+        thief_crossbow = createNamedItem(Material.CROSSBOW, "<!i><bold><#ffd342>喜欢远程加debuff的贼",
+                List.of("<!i><gray>武器：弩 + 迟缓箭×16 + 光灵箭×16",
+                        "<!i><gray>防具：钻石头+钻石靴",
+                        "<!i><gray>补给：牛排×8"));
+        thief_woodenaxe = createNamedItem(Material.WOODEN_AXE, "<!i><bold><#d16eff>喜欢喷水的贼",
+                List.of("<!i><gray>武器：木斧 + 治疗瓶×2 + 伤害瓶×1",
+                        "<!i><gray>防具：铁胸+皮革头+皮革靴",
+                        "<!i><gray>补给：牛排×8"));
+        thief_wolfspawnegg = createNamedItem(Material.WOLF_SPAWN_EGG, "<!i><bold><#ff3d6e>喜欢养狗的贼",
+                List.of("<!i><gray>武器：狼刷怪蛋×2 + 狼铠×1 + 骨头×64",
+                        "<!i><gray>防具：皮革头",
+                        "<!i><gray>补给：牛排×8"));
+        thief_bow = createNamedItem(Material.BOW, "<!i><bold><#99ff1c>喜欢射的贼",
+                List.of("<!i><gray>武器：弓(12箭) + 木剑",
+                        "<!i><gray>防具：铁头+皮革靴",
+                        "<!i><gray>补给：牛排×8"));
 
-        netheritesword = new ItemStack(Material.NETHERITE_SWORD);
-        itemMeta = netheritesword.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold>开始"));
-        lore = List.of(miniMessage.deserialize("<!i><bold><#fffb00>需要管理员权限"));
-        itemMeta.lore(lore);
+        // 武器与装备
+        shield = createNamedItem(Material.SHIELD, "<!i>防爆盾", null);
+        stonesword = createUnbreakable(Material.STONE_SWORD);
+        iron_sword = createUnbreakable(Material.IRON_SWORD);
+        crossbow = createUnbreakable(Material.CROSSBOW);
 
-        netheritesword.setItemMeta(itemMeta);
-
-
-        //职业菜单显示物品
-        police_stonesword = new ItemStack(Material.STONE_SWORD);
-        itemMeta = police_stonesword.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#2efff8>全副武装的警察"));
-        police_stonesword.setItemMeta(itemMeta);
-
-        police_crossbow = new ItemStack(Material.CROSSBOW);
-        itemMeta = police_crossbow.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#ffd342>带远程攻击上debuff的警察"));
-        police_crossbow.setItemMeta(itemMeta);
-
-        police_woodenaxe = new ItemStack(Material.WOODEN_AXE);
-        itemMeta = police_woodenaxe.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#d16eff>爱上debuff的警察"));
-        police_woodenaxe.setItemMeta(itemMeta);
-
-        police_wolfspawnegg = new ItemStack(Material.WOLF_SPAWN_EGG);
-        itemMeta = police_wolfspawnegg.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#ff3d6e>喜欢养狗的警察"));
-        police_wolfspawnegg.setItemMeta(itemMeta);
-
-        police_bow = new ItemStack(Material.BOW);
-        itemMeta = police_bow.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#99ff1c>远程攻击的警察"));
-        police_bow.setItemMeta(itemMeta);
-
-        thief_stonesword = new ItemStack(Material.STONE_SWORD);
-        itemMeta = thief_stonesword.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#2efff8>喜欢打架的贼"));
-        thief_stonesword.setItemMeta(itemMeta);
-
-        thief_crossbow = new ItemStack(Material.CROSSBOW);
-        itemMeta = thief_crossbow.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#ffd342>喜欢远程加debuff的贼"));
-        thief_crossbow.setItemMeta(itemMeta);
-
-        thief_woodenaxe = new ItemStack(Material.WOODEN_AXE);
-        itemMeta = thief_woodenaxe.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#d16eff>喜欢喷水的贼"));
-        thief_woodenaxe.setItemMeta(itemMeta);
-
-        thief_wolfspawnegg = new ItemStack(Material.WOLF_SPAWN_EGG);
-        itemMeta = thief_wolfspawnegg.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#ff3d6e>喜欢养狗的贼"));
-        thief_wolfspawnegg.setItemMeta(itemMeta);
-
-        thief_bow = new ItemStack(Material.BOW);
-        itemMeta = thief_bow.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i><bold><#99ff1c>喜欢射的贼"));
-        thief_bow.setItemMeta(itemMeta);
-
-
-
-        ////武器物品
-        shield = new ItemStack(Material.SHIELD);
-        itemMeta = shield.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i>防爆盾"));
-        shield.setItemMeta(itemMeta);
-
-
-        stonesword = new ItemStack(Material.STONE_SWORD);
-        itemMeta = stonesword.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        stonesword.setItemMeta(itemMeta);
-
-        iron_sword = new ItemStack(Material.IRON_SWORD);
-        itemMeta = iron_sword.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        iron_sword.setItemMeta(itemMeta);
-
-        crossbow = new ItemStack(Material.CROSSBOW);
-        itemMeta = crossbow.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        crossbow.setItemMeta(itemMeta);
-
-        quickcrossbow = new ItemStack(Material.CROSSBOW);
+        quickcrossbow = createUnbreakable(Material.CROSSBOW);
         itemMeta = quickcrossbow.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        itemMeta.addEnchant(Enchantment.QUICK_CHARGE,2,true);
+        itemMeta.addEnchant(Enchantment.QUICK_CHARGE, 2, true);
         quickcrossbow.setItemMeta(itemMeta);
 
-        woodenaxe = new ItemStack(Material.WOODEN_AXE);
-        itemMeta = woodenaxe.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        woodenaxe.setItemMeta(itemMeta);
-
-        stoneaxe = new ItemStack(Material.STONE_AXE);
-        itemMeta = stoneaxe.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        stoneaxe.setItemMeta(itemMeta);
-
-
-
-
+        woodenaxe = createUnbreakable(Material.WOODEN_AXE);
+        stoneaxe = createUnbreakable(Material.STONE_AXE);
         wolfspawnegg = new ItemStack(Material.WOLF_SPAWN_EGG);
-        itemMeta = wolfspawnegg.getItemMeta();
-        wolfspawnegg.setItemMeta(itemMeta);
 
-        arrow = new ItemStack(Material.ARROW);
-        arrow.setAmount(6);
-        itemMeta = arrow.getItemMeta();
-        arrow.setItemMeta(itemMeta);
+        arrow = new ItemStack(Material.ARROW, 6);
 
-        slow_arrow = new ItemStack(Material.TIPPED_ARROW);
-        slow_arrow.setAmount(16);
+        slow_arrow = new ItemStack(Material.TIPPED_ARROW, 16);
         itemMeta = slow_arrow.getItemMeta();
         itemMeta.displayName(miniMessage.deserialize("<!i>迟缓箭"));
-        PotionMeta slowPotionMeta = (PotionMeta) itemMeta;
-        PotionEffect slowPotionEffect = new PotionEffect(PotionEffectType.SLOWNESS, 15*20, 0);
-        slowPotionMeta.addCustomEffect(slowPotionEffect, true);
+        ((PotionMeta) itemMeta).addCustomEffect(new PotionEffect(PotionEffectType.SLOWNESS, 15 * 20, 0), true);
         slow_arrow.setItemMeta(itemMeta);
 
-        spectral_arrow = new ItemStack(Material.SPECTRAL_ARROW);
-        spectral_arrow.setAmount(16);
-        itemMeta = spectral_arrow.getItemMeta();
-        spectral_arrow.setItemMeta(itemMeta);
+        spectral_arrow = new ItemStack(Material.SPECTRAL_ARROW, 16);
 
-        bow = new ItemStack(Material.BOW);
-        itemMeta = bow.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        bow.setItemMeta(itemMeta);
+        bow = createUnbreakable(Material.BOW);
+        normal_bow = createUnbreakable(Material.BOW);
+        normal_crossbow = createUnbreakable(Material.CROSSBOW);
+        woodensword = createUnbreakable(Material.WOODEN_SWORD);
 
-        normal_bow = new ItemStack(Material.BOW);
-        itemMeta = normal_bow.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        normal_bow.setItemMeta(itemMeta);
+        iron_chestplate = createUnbreakable(Material.IRON_CHESTPLATE);
+        iron_leggings = createUnbreakable(Material.IRON_LEGGINGS);
+        iron_boots = createUnbreakable(Material.IRON_BOOTS);
+        iron_helmet = createUnbreakable(Material.IRON_HELMET);
 
-        normal_crossbow = new ItemStack(Material.CROSSBOW);
-        itemMeta = normal_crossbow.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        normal_crossbow.setItemMeta(itemMeta);
+        lether_chestplate = createUnbreakable(Material.LEATHER_CHESTPLATE);
+        lether_leggings = createUnbreakable(Material.LEATHER_LEGGINGS);
+        lether_boots = createUnbreakable(Material.LEATHER_BOOTS);
+        lether_helmet = createUnbreakable(Material.LEATHER_HELMET);
 
-        woodensword = new ItemStack(Material.WOODEN_SWORD);
-        itemMeta = woodensword.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        woodensword.setItemMeta(itemMeta);
+        diamond_chestplate = createUnbreakable(Material.DIAMOND_CHESTPLATE);
+        diamond_leggings = createUnbreakable(Material.DIAMOND_LEGGINGS);
+        diamond_boots = createUnbreakable(Material.DIAMOND_BOOTS);
+        diamond_helmet = createUnbreakable(Material.DIAMOND_HELMET);
 
-        iron_chestplate = new ItemStack(Material.IRON_CHESTPLATE);
-        itemMeta = iron_chestplate.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        iron_chestplate.setItemMeta(itemMeta);
+        heal_potion = createSplashPotion("<!i>治疗瓶", new PotionEffect(PotionEffectType.REGENERATION, 20 * 10, 1));
+        damage_potion = createSplashPotion("<!i>伤害瓶", new PotionEffect(PotionEffectType.INSTANT_DAMAGE, 20, 0));
+        weakness_potion = createSplashPotion("<!i>虚弱瓶", new PotionEffect(PotionEffectType.WEAKNESS, 20 * 10, 1));
 
-        iron_leggings = new ItemStack(Material.IRON_LEGGINGS);
-        itemMeta = iron_leggings.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        iron_leggings.setItemMeta(itemMeta);
+        bone = new ItemStack(Material.BONE, 64);
+        wolf_armor = new ItemStack(Material.WOLF_ARMOR, 1);
+        beef = new ItemStack(Material.COOKED_BEEF, 8);
+        golden_apple = new ItemStack(Material.GOLDEN_APPLE, 1);
+    }
 
-        iron_boots = new ItemStack(Material.IRON_BOOTS);
-        itemMeta = iron_boots.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        iron_boots.setItemMeta(itemMeta);
+    private static ItemStack createNamedItem(Material material, String name, List<String> loreLines) {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(miniMessage.deserialize(name));
+        if (loreLines != null && !loreLines.isEmpty()) {
+            meta.lore(loreLines.stream().map(miniMessage::deserialize).toList());
+        }
+        stack.setItemMeta(meta);
+        return stack;
+    }
 
-        iron_helmet = new ItemStack(Material.IRON_HELMET);
-        itemMeta = iron_helmet.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        iron_helmet.setItemMeta(itemMeta);
+    private static ItemStack createUnbreakable(Material material) {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
+        meta.setUnbreakable(true);
+        stack.setItemMeta(meta);
+        return stack;
+    }
 
-        lether_chestplate = new ItemStack(Material.LEATHER_CHESTPLATE);
-        itemMeta = lether_chestplate.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        lether_chestplate.setItemMeta(itemMeta);
+    private static ItemStack createSplashPotion(String name, PotionEffect effect) {
+        ItemStack stack = new ItemStack(Material.SPLASH_POTION);
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(miniMessage.deserialize(name));
+        ((PotionMeta) meta).addCustomEffect(effect, true);
+        stack.setItemMeta(meta);
+        return stack;
+    }
 
-        lether_leggings = new ItemStack(Material.LEATHER_LEGGINGS);
-        itemMeta = lether_leggings.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        lether_leggings.setItemMeta(itemMeta);
+    private static void giveClone(Player player, ItemStack template, int times) {
+        for (int i = 0; i < times; i++) {
+            player.getInventory().addItem(template.clone());
+        }
+    }
 
-        lether_boots = new ItemStack(Material.LEATHER_BOOTS);
-        itemMeta = lether_boots.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        lether_boots.setItemMeta(itemMeta);
-
-        lether_helmet = new ItemStack(Material.LEATHER_HELMET);
-        itemMeta = lether_helmet.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        lether_helmet.setItemMeta(itemMeta);
-
-        diamond_chestplate = new ItemStack(Material.DIAMOND_CHESTPLATE);
-        itemMeta = diamond_chestplate.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        diamond_chestplate.setItemMeta(itemMeta);
-
-        diamond_leggings = new ItemStack(Material.DIAMOND_LEGGINGS);
-        itemMeta = diamond_leggings.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        diamond_leggings.setItemMeta(itemMeta);
-
-        diamond_boots = new ItemStack(Material.DIAMOND_BOOTS);
-        itemMeta = diamond_boots.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        diamond_boots.setItemMeta(itemMeta);
-
-        diamond_helmet = new ItemStack(Material.DIAMOND_HELMET);
-        itemMeta = diamond_helmet.getItemMeta();
-        itemMeta.setUnbreakable(true);
-        diamond_helmet.setItemMeta(itemMeta);
-
-        heal_potion = new ItemStack(Material.SPLASH_POTION);
-        itemMeta = heal_potion.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i>治疗瓶"));
-        PotionMeta potionMeta = (PotionMeta) itemMeta;
-        PotionEffect healingEffect = new PotionEffect(PotionEffectType.REGENERATION, 20 * 10, 1);
-        potionMeta.addCustomEffect(healingEffect, true);
-        heal_potion.setItemMeta(itemMeta);
-
-        damage_potion = new ItemStack(Material.SPLASH_POTION);
-        itemMeta = damage_potion.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i>伤害瓶"));
-        PotionMeta damagePotionMeta = (PotionMeta) itemMeta;
-        PotionEffect damageEffect = new PotionEffect(PotionEffectType.INSTANT_DAMAGE, 20, 0);
-        damagePotionMeta.addCustomEffect(damageEffect, true);
-        damage_potion.setItemMeta(itemMeta);
-
-        weakness_potion = new ItemStack(Material.SPLASH_POTION);
-        itemMeta = weakness_potion.getItemMeta();
-        itemMeta.displayName(miniMessage.deserialize("<!i>虚弱瓶"));
-        PotionMeta weaknessPotionMeta = (PotionMeta) itemMeta;
-        PotionEffect weaknessEffect = new PotionEffect(PotionEffectType.WEAKNESS, 20 * 10, 1);
-        weaknessPotionMeta.addCustomEffect(weaknessEffect, true);
-        weakness_potion.setItemMeta(itemMeta);
-
-        bone = new ItemStack(Material.BONE);
-        itemMeta = bone.getItemMeta();
-        bone.setAmount(64);
-        bone.setItemMeta(itemMeta);
-
-
-        wolf_armor = new ItemStack(Material.WOLF_ARMOR);
-        itemMeta = wolf_armor.getItemMeta();
-        wolf_armor.setItemMeta(itemMeta);
-
-        beef = new ItemStack(Material.COOKED_BEEF);
-        itemMeta = beef.getItemMeta();
-        beef.setAmount(8);
-        beef.setItemMeta(itemMeta);
-
-        golden_apple = new ItemStack(Material.GOLDEN_APPLE);
-        itemMeta = golden_apple.getItemMeta();
-        golden_apple.setItemMeta(itemMeta);
-        golden_apple.setAmount(1);
+    private static void equipDiamondArmor(Player player) {
+        player.getInventory().setHelmet(diamond_helmet.clone());
+        player.getInventory().setChestplate(diamond_chestplate.clone());
+        player.getInventory().setLeggings(diamond_leggings.clone());
+        player.getInventory().setBoots(diamond_boots.clone());
     }
 
     public static void givepoliceitem(Player player) {
-        switch (bankgame.playerJobs.get(player)) {
-            case Jobs.sword:
-                player.getInventory().addItem(iron_sword);
-                player.getInventory().setItemInOffHand(shield);
-                player.getInventory().addItem(normal_bow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().setHelmet(diamond_helmet);
-                player.getInventory().setChestplate(diamond_chestplate);
-                player.getInventory().setLeggings(diamond_leggings);
-                player.getInventory().setBoots(diamond_boots);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                break;
-            case Jobs.crossbow:
-                player.getInventory().addItem(stonesword);
-                player.getInventory().addItem(quickcrossbow);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(spectral_arrow);
-                player.getInventory().addItem(spectral_arrow);
-                player.getInventory().addItem(spectral_arrow);
-                player.getInventory().addItem(slow_arrow);
-                player.getInventory().setHelmet(diamond_helmet);
-                player.getInventory().setChestplate(diamond_chestplate);
-                player.getInventory().setLeggings(diamond_leggings);
-                player.getInventory().setBoots(diamond_boots);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                break;
-            case Jobs.woodenaxe:
-                player.getInventory().addItem(stoneaxe);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().setHelmet(diamond_helmet);
-                player.getInventory().setChestplate(diamond_chestplate);
-                player.getInventory().setLeggings(diamond_leggings);
-                player.getInventory().setBoots(diamond_boots);
-                player.getInventory().addItem(heal_potion);
-                player.getInventory().addItem(heal_potion);
-                player.getInventory().addItem(weakness_potion);
-                player.getInventory().addItem(weakness_potion);
-                player.getInventory().addItem(damage_potion);
-                player.getInventory().addItem(damage_potion);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
+        Jobs job = bankgame.playerJobs.getOrDefault(player, Jobs.sword);
+        if (job == null || job == Jobs.None) {
+            job = Jobs.sword;
+        }
+        equipDiamondArmor(player);
+        giveClone(player, beef, 6);
 
-                break;
-            case Jobs.wolfspawnegg:
-                player.getInventory().addItem(stonesword);
-                player.getInventory().addItem(wolfspawnegg);
-                player.getInventory().addItem(wolfspawnegg);
-                player.getInventory().addItem(wolfspawnegg);
-                player.getInventory().addItem(wolfspawnegg);
-                player.getInventory().addItem(wolf_armor);
-                player.getInventory().addItem(wolf_armor);
-                player.getInventory().addItem(wolf_armor);
-                player.getInventory().addItem(wolf_armor);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().setHelmet(diamond_helmet);
-                player.getInventory().setChestplate(diamond_chestplate);
-                player.getInventory().setLeggings(diamond_leggings);
-                player.getInventory().setBoots(diamond_boots);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                break;
-            case Jobs.bow:
-                player.getInventory().addItem(bow);
-                player.getInventory().addItem(stonesword);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(golden_apple);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().setHelmet(diamond_helmet);
-                player.getInventory().setChestplate(diamond_chestplate);
-                player.getInventory().setLeggings(diamond_leggings);
-                player.getInventory().setBoots(diamond_boots);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                player.getInventory().addItem(beef);
-                break;
+        switch (job) {
+            case sword -> {
+                giveClone(player, iron_sword, 1);
+                player.getInventory().setItemInOffHand(shield.clone());
+                giveClone(player, normal_bow, 1);
+                giveClone(player, arrow, 2);
+                giveClone(player, golden_apple, 6);
+            }
+            case crossbow -> {
+                giveClone(player, stonesword, 1);
+                giveClone(player, quickcrossbow, 1);
+                giveClone(player, golden_apple, 2);
+                giveClone(player, spectral_arrow, 3);
+                giveClone(player, slow_arrow, 1);
+            }
+            case woodenaxe -> {
+                giveClone(player, stoneaxe, 1);
+                giveClone(player, golden_apple, 3);
+                giveClone(player, heal_potion, 2);
+                giveClone(player, weakness_potion, 2);
+                giveClone(player, damage_potion, 2);
+            }
+            case wolfspawnegg -> {
+                giveClone(player, stonesword, 1);
+                giveClone(player, wolfspawnegg, 4);
+                giveClone(player, wolf_armor, 4);
+                giveClone(player, golden_apple, 1);
+            }
+            case bow -> {
+                giveClone(player, bow, 1);
+                giveClone(player, stonesword, 1);
+                giveClone(player, golden_apple, 2);
+                giveClone(player, arrow, 10);
+            }
+            default -> giveClone(player, iron_sword, 1);
         }
     }
 
     public static void givethiefitem(Player player) {
-        switch (bankgame.playerJobs.get(player)) {
-            case Jobs.sword:
-                player.getInventory().addItem(stonesword);
-                player.getInventory().setBoots(lether_boots);
-                player.getInventory().setHelmet(iron_helmet);
-                player.getInventory().setChestplate(iron_chestplate);
-                player.getInventory().setLeggings(lether_leggings);
-                player.getInventory().addItem(normal_bow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(beef);
-                break;
-            case Jobs.crossbow:
-                player.getInventory().addItem(crossbow);
-                player.getInventory().addItem(slow_arrow);
-                player.getInventory().addItem(spectral_arrow);
-                player.getInventory().setHelmet(diamond_helmet);
-                player.getInventory().setBoots(diamond_boots);
-                player.getInventory().addItem(beef);
-                break;
-            case Jobs.woodenaxe:
-                player.getInventory().addItem(woodenaxe);
-                player.getInventory().addItem(heal_potion);
-                player.getInventory().addItem(heal_potion);
-                player.getInventory().addItem(damage_potion);
-                player.getInventory().setChestplate(iron_chestplate);
-                player.getInventory().setBoots(lether_boots);
-                player.getInventory().setHelmet(lether_helmet);
-                player.getInventory().addItem(beef);
-                break;
-            case Jobs.wolfspawnegg:
-                player.getInventory().addItem(wolfspawnegg);
-                player.getInventory().addItem(wolfspawnegg);
-                player.getInventory().addItem(wolf_armor);
-                player.getInventory().addItem(bone);
-                player.getInventory().setHelmet(lether_helmet);
-                player.getInventory().addItem(beef);
-                break;
-            case Jobs.bow:
-                player.getInventory().addItem(bow);
-                player.getInventory().addItem(woodensword);
-                player.getInventory().addItem(arrow);
-                player.getInventory().addItem(arrow);
-                player.getInventory().setHelmet(iron_helmet);
-                player.getInventory().setBoots(lether_boots);
-                player.getInventory().addItem(beef);
-                break;
+        Jobs job = bankgame.playerJobs.getOrDefault(player, Jobs.sword);
+        if (job == null || job == Jobs.None) {
+            job = Jobs.sword;
+        }
+        giveClone(player, beef, 1);
+
+        switch (job) {
+            case sword -> {
+                giveClone(player, stonesword, 1);
+                player.getInventory().setBoots(lether_boots.clone());
+                player.getInventory().setHelmet(iron_helmet.clone());
+                player.getInventory().setChestplate(iron_chestplate.clone());
+                player.getInventory().setLeggings(lether_leggings.clone());
+                giveClone(player, normal_bow, 1);
+                giveClone(player, arrow, 1);
+            }
+            case crossbow -> {
+                giveClone(player, crossbow, 1);
+                giveClone(player, slow_arrow, 1);
+                giveClone(player, spectral_arrow, 1);
+                player.getInventory().setHelmet(diamond_helmet.clone());
+                player.getInventory().setBoots(diamond_boots.clone());
+            }
+            case woodenaxe -> {
+                giveClone(player, woodenaxe, 1);
+                giveClone(player, heal_potion, 2);
+                giveClone(player, damage_potion, 1);
+                player.getInventory().setChestplate(iron_chestplate.clone());
+                player.getInventory().setBoots(lether_boots.clone());
+                player.getInventory().setHelmet(lether_helmet.clone());
+            }
+            case wolfspawnegg -> {
+                giveClone(player, wolfspawnegg, 2);
+                giveClone(player, wolf_armor, 1);
+                giveClone(player, bone, 1);
+                player.getInventory().setHelmet(lether_helmet.clone());
+            }
+            case bow -> {
+                giveClone(player, bow, 1);
+                giveClone(player, woodensword, 1);
+                giveClone(player, arrow, 2);
+                player.getInventory().setHelmet(iron_helmet.clone());
+                player.getInventory().setBoots(lether_boots.clone());
+            }
+            default -> giveClone(player, stonesword, 1);
         }
     }
 }

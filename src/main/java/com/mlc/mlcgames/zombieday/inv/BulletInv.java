@@ -1,6 +1,7 @@
 package com.mlc.mlcgames.zombieday.inv;
 
 import com.mlc.mlcgames.zombieday.Item;
+import com.mlc.mlcgames.zombieday.Zombiedaygame;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -61,6 +62,14 @@ public class BulletInv {
         return stack;
     }
 
+    private static List<ItemStack> costIngredients(int price) {
+        if (price <= 64) {
+            return List.of(emerald(Math.max(1, price)));
+        }
+        int second = Math.min(64, price - 64);
+        return List.of(emerald(64), emerald(second));
+    }
+
     public static void init(){
         MerchantRecipe merchantRecipe1 = new MerchantRecipe(Item.handgun,0, 2,false);
         merchantRecipe1.setIngredients(List.of(emerald(64), emerald(64)));
@@ -103,14 +112,34 @@ public class BulletInv {
         MerchantRecipe merchantRecipe13 = new MerchantRecipe(Item.bazooka.clone(),0, 999,false);
         merchantRecipe13.setIngredients(List.of(emerald(64), emerald(64)));
 
+        MerchantRecipe campfireRecipe = new MerchantRecipe(Item.campfire_trap.clone(), 0, 999, false);
+        campfireRecipe.setIngredients(costIngredients(Zombiedaygame.priceCampfire));
+
+        MerchantRecipe cobwebRecipe = new MerchantRecipe(Item.cobweb_trap.clone(), 0, 999, false);
+        cobwebRecipe.setIngredients(costIngredients(Zombiedaygame.priceCobweb));
+
+        MerchantRecipe mineRecipe = new MerchantRecipe(Item.landmine.clone(), 0, 999, false);
+        mineRecipe.setIngredients(costIngredients(Zombiedaygame.priceLandmine));
+
+        MerchantRecipe molotovRecipe = new MerchantRecipe(Item.molotov.clone(), 0, 999, false);
+        molotovRecipe.setIngredients(costIngredients(Zombiedaygame.priceMolotov));
+
+        ItemStack walls = Item.stone_barricade.clone();
+        walls.setAmount(4);
+        MerchantRecipe wallRecipe = new MerchantRecipe(walls, 0, 999, false);
+        wallRecipe.setIngredients(costIngredients(Zombiedaygame.priceStoneWall));
+
+        MerchantRecipe turretRecipe = new MerchantRecipe(Item.turret.clone(), 0, 99, false);
+        turretRecipe.setIngredients(costIngredients(Zombiedaygame.priceTurret));
 
         merchant.setRecipes(List.of(merchantRecipe1,merchantRecipe2,merchantRecipe3,
                 merchantRecipe4,merchantRecipe5,merchantRecipe6,merchantRecipe7,
-                merchantRecipe8,merchantRecipe9,merchantRecipe10,merchantRecipe11,merchantRecipe12,merchantRecipe13));
+                merchantRecipe8,merchantRecipe9,merchantRecipe10,merchantRecipe11,merchantRecipe12,merchantRecipe13,
+                campfireRecipe, cobwebRecipe, mineRecipe, molotovRecipe, wallRecipe, turretRecipe));
 
     }
     public static void open(Player player) {
-        InventoryView inv = MenuType.MERCHANT.builder().merchant(merchant).title(Component.text("Bullet")).checkReachable(false).build(player);
+        InventoryView inv = MenuType.MERCHANT.builder().merchant(merchant).title(Component.text("枪械弹药贩卖机")).checkReachable(false).build(player);
         player.openInventory(inv);
     }
 

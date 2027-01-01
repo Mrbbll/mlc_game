@@ -42,50 +42,40 @@ public class Obstacle {
                     Block frontBlock = loc.clone().add(facing).getBlock();
                     Block topBlock = toploc.add(facing).getBlock();
 
-                    if (frontBlock.getType() == Material.OAK_FENCE) {
-                        // 让方块消失（变成空气）
-
-                        loc.getWorld().playSound(entity, Sound.BLOCK_CHERRY_WOOD_BREAK,3,1.5f);
-                        loc.getWorld().spawnParticle(Particle.BLOCK_CRUMBLE,frontBlock.getLocation(),
-                                20,0.5,0.5,0.5,
-                                Material.OAK_FENCE.createBlockData());
-                        float breaktime = Zombiedaygame.obstaclebreaktime.getOrDefault(frontBlock.getLocation(),0f)+0.07f;
-                        if(breaktime>=1f){
-                            obstacles.remove(frontBlock);
-                            frontBlock.setType(Material.AIR);
-                            Zombiedaygame.obstaclebreaktime.remove(frontBlock.getLocation());
-                        }
-                        else {
-                            for(Player player:players){
-                                player.sendBlockDamage(frontBlock.getLocation(), breaktime);
-                            }
-                            Zombiedaygame.obstaclebreaktime.put(frontBlock.getLocation(),breaktime);
-                        }
-
-                    }
-                    if (topBlock.getType() == Material.OAK_FENCE) {
-                        // 让方块消失（变成空气）
-
-                        loc.getWorld().playSound(entity, Sound.BLOCK_CHERRY_WOOD_BREAK,3,1.5f);
-                        loc.getWorld().spawnParticle(Particle.BLOCK_CRUMBLE,topBlock.getLocation(),
-                                20,0.5,0.5,0.5,
-                                Material.OAK_FENCE.createBlockData());
-                        float breaktime = Zombiedaygame.obstaclebreaktime.getOrDefault(topBlock.getLocation(),0f)+0.07f;
-                        if(breaktime>=1f){
-                            obstacles.remove(topBlock);
-                            topBlock.setType(Material.AIR);
-                            Zombiedaygame.obstaclebreaktime.remove(topBlock.getLocation());
-                        }
-                        else {
-                            for(Player player:players){
-                                player.sendBlockDamage(topBlock.getLocation(), breaktime);
-                            }
-                            Zombiedaygame.obstaclebreaktime.put(topBlock.getLocation(),breaktime);
-                        }
-                    }
+                    damageObstacle(frontBlock, loc, entity);
+                    damageObstacle(topBlock, loc, entity);
                 }
             }
         }.runTaskTimer(instance,0,20);
+    }
+
+    private static void damageObstacle(Block block, Location loc, Entity entity) {
+        Material type = block.getType();
+        float step;
+        if (type == Material.OAK_FENCE) {
+            step = 0.07f;
+        } else if (type == Material.COBBLESTONE_WALL && obstacles.contains(block)) {
+            // 加固石墙仅对玩家部署的路障生效，耐久约为橡木栅栏 3 倍
+            step = 0.024f;
+        } else {
+            return;
+        }
+        Sound sound = type == Material.OAK_FENCE ? Sound.BLOCK_CHERRY_WOOD_BREAK : Sound.BLOCK_STONE_BREAK;
+        loc.getWorld().playSound(entity, sound, 3, 1.5f);
+        loc.getWorld().spawnParticle(Particle.BLOCK_CRUMBLE, block.getLocation(),
+                20, 0.5, 0.5, 0.5,
+                type.createBlockData());
+        float breaktime = Zombiedaygame.obstaclebreaktime.getOrDefault(block.getLocation(), 0f) + step;
+        if (breaktime >= 1f) {
+            obstacles.remove(block);
+            block.setType(Material.AIR);
+            Zombiedaygame.obstaclebreaktime.remove(block.getLocation());
+        } else {
+            for (Player player : players) {
+                player.sendBlockDamage(block.getLocation(), breaktime);
+            }
+            Zombiedaygame.obstaclebreaktime.put(block.getLocation(), breaktime);
+        }
     }
 
     public static void ObstaclefixeventListener() {
@@ -104,7 +94,8 @@ public class Obstacle {
                         return;
                     }
                     ItemStack itemStack = player.getInventory().getItemInMainHand();
-                    if(!itemStack.getType().equals(Material.OAK_FENCE)){
+                    Material handType = itemStack.getType();
+                    if (handType != Material.OAK_FENCE && handType != Material.COBBLESTONE_WALL) {
                         countdown=0;
                         return;
                     }
@@ -121,15 +112,19 @@ public class Obstacle {
                     }
 
                     Block block = location.clone().add(0,-1,0).getBlock();
-                    if(block.isSolid()&&!obstacles.contains(block)&&block.getType()!=Material.OAK_FENCE&&block.getType()!=Material.AIR){
+                    if(block.isSolid()&&!obstacles.contains(block)
+                            &&block.getType()!=Material.OAK_FENCE
+                            &&block.getType()!=Material.COBBLESTONE_WALL
+                            &&block.getType()!=Material.AIR){
                         countdown++;
                         if(countdown>=16){
                             Block block1 = location.getBlock();
-                            block1.setType(Material.OAK_FENCE);
+                            block1.setType(handType);
                             obstacles.add(block1);
                             Zombiedaygame.obstaclebreaktime.put(block1.getLocation(),0f);
                             itemStack.setAmount(itemStack.getAmount()-1);
-                            player.playSound(location, Sound.BLOCK_STONE_PLACE,1,1);
+                            Sound placeSound = handType == Material.OAK_FENCE ? Sound.BLOCK_WOOD_PLACE : Sound.BLOCK_STONE_PLACE;
+                            player.playSound(location, placeSound, 1, 1);
                             countdown=0;
                         }
                     }

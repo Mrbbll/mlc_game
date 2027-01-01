@@ -28,7 +28,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import static com.mlc.mlcgames.Mlcgames.*;
 import static com.mlc.mlcgames.zombieday.Zombiedaygame.*;
 
-public class Spwaner {
+public class Spawner {
     public static NamespacedKey zombie_type = new NamespacedKey(instance,"zombie_type");
 
 

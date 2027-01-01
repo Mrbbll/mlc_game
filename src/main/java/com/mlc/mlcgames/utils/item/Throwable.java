@@ -57,6 +57,10 @@ public class Throwable {
     }
 
     public static void explode(Entity grenade, Entity thrower, Double range, Double damage) {
+        explode(grenade, thrower, range, damage, true);
+    }
+
+    public static void explode(Entity grenade, Entity thrower, Double range, Double damage, boolean hurtPlayers) {
         Location loc = grenade.getLocation();
         grenade.remove(); // 移除手榴弹实体
 
@@ -73,8 +77,11 @@ public class Throwable {
         double explosionRadius = range;
         double maxDamage = damage;
 
-        // 获取范围内的所有生物（包括玩家）
+        // 获取范围内的所有生物（根据参数决定是否误伤玩家）
         for (LivingEntity entity : loc.getNearbyLivingEntities(explosionRadius)) {
+            if (!hurtPlayers && entity instanceof Player) {
+                continue;
+            }
 
             // 计算距离因子（线性衰减：边缘伤害为0）
             double distance = entity.getLocation().distance(loc);
@@ -90,6 +97,31 @@ public class Throwable {
                     .withDamageLocation(loc)
                     .build();
 
+            entity.damage(finalDamage, source);
+        }
+    }
+
+    public static void explodeAt(Location loc, Entity thrower, double range, double damage, boolean hurtPlayers) {
+        World world = loc.getWorld();
+        if (world == null) return;
+        world.spawnParticle(Particle.EXPLOSION_EMITTER, loc, 1, 0, 0, 0, 0);
+        world.spawnParticle(Particle.EXPLOSION, loc, 5, 2.0, 1.5, 2.0, 0.08);
+        world.spawnParticle(Particle.FLAME, loc, 24, 1.2, 1.0, 1.2, 0.04);
+        world.playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 0.6f);
+
+        for (LivingEntity entity : loc.getNearbyLivingEntities(range)) {
+            if (!hurtPlayers && entity instanceof Player) {
+                continue;
+            }
+            double distance = entity.getLocation().distance(loc);
+            double damageFactor = Math.max(0.0, 1.0 - (distance / range));
+            double finalDamage = damage * damageFactor;
+            if (finalDamage <= 0) continue;
+
+            DamageSource source = DamageSource.builder(DamageType.EXPLOSION)
+                    .withDirectEntity(thrower)
+                    .withDamageLocation(loc)
+                    .build();
             entity.damage(finalDamage, source);
         }
     }

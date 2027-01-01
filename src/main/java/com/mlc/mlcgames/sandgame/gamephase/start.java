@@ -164,7 +164,7 @@ public class start {
 
         Bossbarmanager.updateBossBar();
         Sidebarmanager.updatesidebar();
-        instance.getServer().broadcast(Sandgame.config.prefixed("game_start"));
+        Sandgame.broadcast(Sandgame.config.prefixed("game_start"));
     }
 
     private static void autoBalancePreparePlayers() {
@@ -201,6 +201,7 @@ public class start {
             Sandgame.stealtimer = null;
         }
         Sandgame.cancelAllRespawnTasks();
+        Sandgame.clearAllReconnectSessions();
         DeviceManager.cleanup();
         Sandgame.clearArenaHolograms();
         Sandgame.removeTrackedEntities();

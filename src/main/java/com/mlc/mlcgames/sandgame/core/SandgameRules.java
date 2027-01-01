@@ -157,5 +157,25 @@ public final class SandgameRules {
         return added;
     }
 
+    /**
+     * 计算多人协同偷沙的有效步进 tick 数（1 人为 1.0x，每多 1 人乘以 coopMultiplier，最高 2.5x）。
+     */
+    public static int effectiveStealStep(int baseStepTicks, int thiefCount, double coopMultiplier) {
+        int safeStep = Math.max(1, baseStepTicks);
+        int extra = Math.max(0, thiefCount - 1);
+        if (extra == 0 || coopMultiplier <= 1.0) {
+            return safeStep;
+        }
+        double mult = Math.min(2.5, 1.0 + extra * (coopMultiplier - 1.0));
+        return Math.max(1, (int) Math.round(safeStep * mult));
+    }
+
+    /**
+     * 判断距离是否落在设备禁放区半径内。
+     */
+    public static boolean isInForbiddenZone(double distance, double noPlaceRadius) {
+        return noPlaceRadius > 0.0 && distance <= noPlaceRadius;
+    }
+
     public record TeamAssignment(UUID playerId, int teamId) {}
 }

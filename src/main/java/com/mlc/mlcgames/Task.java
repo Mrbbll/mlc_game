@@ -1,9 +1,7 @@
 package com.mlc.mlcgames;
 
 import com.mlc.mlcgames.Listener.gamelistener;
-import com.mlc.mlcgames.bank.commmand.bankgameend;
-import com.mlc.mlcgames.bank.commmand.bankgameprepare;
-import com.mlc.mlcgames.bank.commmand.bankgamereload;
+import com.mlc.mlcgames.bank.commmand.BankGameCommand;
 import com.mlc.mlcgames.bank.items.Bankgameloottable;
 import com.mlc.mlcgames.bank.listener.Bankgamelistener;
 import com.mlc.mlcgames.bank.utils.Bankgamebossbar;
@@ -22,9 +20,11 @@ import com.mlc.mlcgames.sandgame.gamephase.sandgameinit;
 import com.mlc.mlcgames.sandgame.listener.Sand_Game_Teamselect_Listener;
 import com.mlc.mlcgames.utils.item.GunHitListener;
 import com.mlc.mlcgames.zombieday.commands.Zombieday;
+import com.mlc.mlcgames.zombieday.editor.ZombiedayEditorListener;
 import com.mlc.mlcgames.zombieday.gamephase.Init;
 import com.mlc.mlcgames.zombieday.listener.EntityListener;
 import com.mlc.mlcgames.zombieday.listener.Gunuse;
+import com.mlc.mlcgames.zombieday.listener.TacticalListener;
 import com.mlc.mlcgames.zombieday.listener.throwitem;
 import com.mlc.mlcgames.combat.entity.ArmorTypeService;
 import com.mlc.mlcgames.combat.listener.CombatListener;
@@ -53,22 +53,23 @@ public class Task {
         Bukkit.getPluginManager().registerEvents(new Gunuse(),instance);
         Bukkit.getPluginManager().registerEvents(new throwitem(),instance);
         Bukkit.getPluginManager().registerEvents(new EntityListener(),instance);
+        Bukkit.getPluginManager().registerEvents(new TacticalListener(),instance);
+        Bukkit.getPluginManager().registerEvents(new ZombiedayEditorListener(),instance);
         Bukkit.getPluginManager().registerEvents(new GunHitListener(),instance);
         Bukkit.getPluginManager().registerEvents(new Sand_Game_Teamselect_Listener(),instance);
         Bukkit.getPluginManager().registerEvents(new CombatListener(combatService), instance);
         Bukkit.getPluginManager().registerEvents(new ProjectileCombatListener(combatService), instance);
         //命令注册
         Objects.requireNonNull(instance.getCommand("reload")).setExecutor(new reload());
-        Objects.requireNonNull(instance.getCommand("bankgameprepare")).setExecutor(new bankgameprepare());
-        Objects.requireNonNull(instance.getCommand("bankgamereload")).setExecutor(new bankgamereload());
-        Objects.requireNonNull(instance.getCommand("bankgameend")).setExecutor(new bankgameend());
+        BankGameCommand bankGameCommand = new BankGameCommand();
+        Objects.requireNonNull(instance.getCommand("bankgame")).setExecutor(bankGameCommand);
+        Objects.requireNonNull(instance.getCommand("bankgame")).setTabCompleter(bankGameCommand);
         Objects.requireNonNull(instance.getCommand("zombieday")).setExecutor(new Zombieday());
         Objects.requireNonNull(instance.getCommand("sandgame")).setExecutor(new SandGame());
         MlcCommand mlcCommand = new MlcCommand(armorTypeService, attackTypeService, combatService);
         Objects.requireNonNull(instance.getCommand("mlc")).setExecutor(mlcCommand);
         Objects.requireNonNull(instance.getCommand("mlc")).setTabCompleter(mlcCommand);
 
-        Objects.requireNonNull(instance.getCommand("bankgameprepare")).setTabCompleter(new bankgameprepare());
         Objects.requireNonNull(instance.getCommand("zombieday")).setTabCompleter(new Zombieday());
         Objects.requireNonNull(instance.getCommand("sandgame")).setTabCompleter(new SandGame());
         //物品初始化

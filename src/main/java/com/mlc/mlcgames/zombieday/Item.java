@@ -78,6 +78,12 @@ public class Item {
     public static ItemStack emerald;
     public static List<ItemStack> itemlist;
     public static ItemStack slow_potion_splash;
+    public static ItemStack campfire_trap;
+    public static ItemStack cobweb_trap;
+    public static ItemStack landmine;
+    public static ItemStack molotov;
+    public static ItemStack stone_barricade;
+    public static ItemStack turret;
 
 
     public static void init(){
@@ -211,6 +217,13 @@ public class Item {
 
         itemMeta9.addAttributeModifier(Attribute.ATTACK_DAMAGE,attributeModifier2);
         iron_sword.setItemMeta(itemMeta9);
+        RegistryKeySet<@NotNull BlockType> swordBreakable = RegistrySet.keySetFromValues(
+                RegistryKey.BLOCK,
+                Set.of(BlockType.COBWEB));
+        iron_sword.setData(DataComponentTypes.CAN_BREAK,
+                ItemAdventurePredicate.itemAdventurePredicate(List.of(
+                        BlockPredicate.predicate().blocks(swordBreakable).build()
+                )));
 
         iron_chestplate = new ItemStack(Material.IRON_CHESTPLATE);
         ItemMeta itemMeta10 = iron_chestplate.getItemMeta();
@@ -256,7 +269,7 @@ public class Item {
 
         RegistryKeySet<@NotNull BlockType> blocks = RegistrySet.keySetFromValues(
                 RegistryKey.BLOCK,
-                Set.of(BlockType.OAK_FENCE, BlockType.OAK_LOG, BlockType.GRAVEL));
+                Set.of(BlockType.OAK_FENCE, BlockType.COBBLESTONE_WALL, BlockType.OAK_LOG, BlockType.GRAVEL));
         List<BlockPredicate> breakable = List.of(
                 BlockPredicate.predicate().blocks(blocks).build()
         );
@@ -402,6 +415,68 @@ public class Item {
         potionMeta8.addCustomEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20*120, 0, true, false), true);
         slow_potion_splash.setItemMeta(itemMeta35);
 
+        campfire_trap = new ItemStack(Material.CAMPFIRE);
+        Gun.settypedata(campfire_trap, "campfire_trap");
+        ItemMeta campfireMeta = campfire_trap.getItemMeta();
+        campfireMeta.customName(miniMessage.deserialize("<!i><#ff7722><b>火防线</b>"));
+        campfireMeta.lore(List.of(
+                miniMessage.deserialize("<!i><gray>右键地面部署火堆陷阱</gray>"),
+                miniMessage.deserialize("<!i><gray>点燃经过的僵尸并持续灼烧（不伤队友）</gray>")
+        ));
+        campfire_trap.setItemMeta(campfireMeta);
+
+        cobweb_trap = new ItemStack(Material.COBWEB);
+        Gun.settypedata(cobweb_trap, "cobweb_trap");
+        ItemMeta cobwebMeta = cobweb_trap.getItemMeta();
+        cobwebMeta.customName(miniMessage.deserialize("<!i><#d9e6ff><b>减速铁丝网</b>"));
+        cobwebMeta.lore(List.of(
+                miniMessage.deserialize("<!i><gray>右键地面放置（不会自动消失）</gray>"),
+                miniMessage.deserialize("<!i><gray>累计减速僵尸 20 秒后损坏，可用剑拆除</gray>")
+        ));
+        cobweb_trap.setItemMeta(cobwebMeta);
+
+        landmine = new ItemStack(Material.HEAVY_WEIGHTED_PRESSURE_PLATE);
+        Gun.settypedata(landmine, "landmine");
+        ItemMeta mineMeta = landmine.getItemMeta();
+        mineMeta.customName(miniMessage.deserialize("<!i><#ff4444><b>战术地雷</b>"));
+        mineMeta.lore(List.of(
+                miniMessage.deserialize("<!i><gray>右键地面埋设，1秒后激活</gray>"),
+                miniMessage.deserialize("<!i><gray>僵尸踩踏触发爆炸（不伤队友、不毁方块）</gray>")
+        ));
+        landmine.setItemMeta(mineMeta);
+
+        molotov = new ItemStack(Material.FIRE_CHARGE);
+        Gun.settypedata(molotov, "molotov");
+        ItemMeta molotovMeta = molotov.getItemMeta();
+        molotovMeta.setMaxStackSize(4);
+        molotovMeta.customName(miniMessage.deserialize("<!i><#ff9922><b>燃烧瓶</b>"));
+        molotovMeta.lore(List.of(
+                miniMessage.deserialize("<!i><gray>右键投出，落地形成持续火圈</gray>"),
+                miniMessage.deserialize("<!i><gray>灼烧火圈内的所有僵尸（不伤队友）</gray>")
+        ));
+        molotov.setItemMeta(molotovMeta);
+
+        stone_barricade = new ItemStack(Material.COBBLESTONE_WALL);
+        Gun.settypedata(stone_barricade, "stone_barricade");
+        ItemMeta wallMeta = stone_barricade.getItemMeta();
+        wallMeta.customName(miniMessage.deserialize("<!i><#a8b5c2><b>加固石墙</b>"));
+        wallMeta.lore(List.of(
+                miniMessage.deserialize("<!i><gray>潜行手持石墙对准地面放置（与橡木栅栏相同）</gray>"),
+                miniMessage.deserialize("<!i><gray>耐久约为普通橡木栅栏的 3 倍</gray>")
+        ));
+        stone_barricade.setItemMeta(wallMeta);
+
+        turret = new ItemStack(Material.DISPENSER);
+        Gun.settypedata(turret, "turret");
+        ItemMeta turretMeta = turret.getItemMeta();
+        turretMeta.setMaxStackSize(1);
+        turretMeta.customName(miniMessage.deserialize("<!i><#55e6ff><b>自动炮台</b>"));
+        turretMeta.lore(List.of(
+                miniMessage.deserialize("<!i><gray>右键地面架设自动防卫炮台</gray>"),
+                miniMessage.deserialize("<!i><gray>自动锁定并点射附近僵尸</gray>")
+        ));
+        turret.setItemMeta(turretMeta);
+
         itemlist = List.of(handgun,
                 rifle,
                 shotgun,
@@ -437,7 +512,13 @@ public class Item {
                 regeneration_potion_splash,
                 instant_health_potion_splash,
                 golden_apple,
-                emerald);
+                emerald,
+                campfire_trap,
+                cobweb_trap,
+                landmine,
+                molotov,
+                stone_barricade,
+                turret);
     }
 
     public static void giveitem(Player player) {

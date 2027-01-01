@@ -7,7 +7,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.jetbrains.annotations.NotNull;
 
-public class TrushCan {
+public class TrashCan {
     private static final class TrashHolder implements InventoryHolder {
         private Inventory inventory;
 

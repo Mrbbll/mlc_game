@@ -20,6 +20,17 @@ public class StealProgressTracker {
         elapsedTicks = 0;
     }
 
+    /**
+     * 若指定玩家正在偷沙，则打断并清空其进度；返回 true 表示确实打断了该玩家。
+     */
+    public boolean interrupt(UUID victimUuid) {
+        if (victimUuid != null && victimUuid.equals(activeThief) && elapsedTicks > 0) {
+            reset();
+            return true;
+        }
+        return false;
+    }
+
     public UUID getActiveThief() {
         return activeThief;
     }

@@ -129,6 +129,22 @@ public class SandgameStats {
         return best;
     }
 
+    /**
+     * 返回按综合贡献分降序排列的前 N 名玩家 UUID（包含有参与记录的玩家）。
+     */
+    public java.util.List<UUID> getTopByScore(int limit) {
+        if (limit <= 0) return java.util.List.of();
+        java.util.List<UUID> sorted = new java.util.ArrayList<>(names.keySet());
+        sorted.sort((a, b) -> {
+            int cmp = Integer.compare(scoreOf(b), scoreOf(a));
+            if (cmp != 0) return cmp;
+            cmp = Integer.compare(getKills(b), getKills(a));
+            if (cmp != 0) return cmp;
+            return Integer.compare(getDeaths(a), getDeaths(b));
+        });
+        return sorted.subList(0, Math.min(limit, sorted.size()));
+    }
+
     public UUID getTopKiller() {
         UUID best = null;
         int bestKills = 0;

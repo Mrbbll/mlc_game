@@ -24,7 +24,7 @@ public class SandgameConfig {
     public boolean autoBalanceOnStart = true;
 
     // 经济
-    public int incomePerSecond = 5;
+    public int incomePerSecond = 3;
     public int emeraldValue = 50;
     public int killReward = 100;
     public int deliverRewardPerSand = 30;
@@ -36,11 +36,14 @@ public class SandgameConfig {
     public double sandBaseRadius = 2.0;
     public double itemSpawnCheckRadius = 2.0;
     public long stealAlertCooldownMs = 4000L;
+    public boolean stealInterruptOnDamage = true;
+    public double stealCoopMultiplier = 1.5;
     public int lowSandThreshold = 3;
 
     // 战斗与复活
     public int respawnSeconds = 5;
     public int respawnProtectionSeconds = 2;
+    public int reconnectGraceSeconds = 20;
     public boolean dropSandOnDeath = true;
     public boolean keepBaseItemsOnDeath = true;
     public boolean invisBreakOnAttack = true;
@@ -50,8 +53,10 @@ public class SandgameConfig {
     // 商店与设备
     public boolean allowShopCommandInGame = false;
     public int maxDevicesPerTeam = 6;
-    public int coinGenInterval = 3;
-    public int coinGenFastInterval = 1;
+    public int maxSandGenPerTeam = 1;
+    public double deviceNoPlaceRadius = 3.5;
+    public int coinGenInterval = 6;
+    public int coinGenFastInterval = 3;
     public int sandGenInterval = 30;
     public double towerRange = 5.0;
     public int towerInterval = 2;
@@ -104,7 +109,7 @@ public class SandgameConfig {
         minPlayersPerTeam = Math.max(0, cfg.getInt("settings.min_players_per_team", 1));
         autoBalanceOnStart = cfg.getBoolean("settings.auto_balance_on_start", true);
 
-        incomePerSecond = Math.max(0, cfg.getInt("settings.income_per_second", 5));
+        incomePerSecond = Math.max(0, cfg.getInt("settings.income_per_second", 3));
         emeraldValue = Math.max(1, cfg.getInt("settings.emerald_value", 50));
         killReward = Math.max(0, cfg.getInt("settings.kill_reward", 100));
         deliverRewardPerSand = Math.max(0, cfg.getInt("settings.deliver_reward_per_sand", 30));
@@ -115,10 +120,13 @@ public class SandgameConfig {
         sandBaseRadius = Math.max(0.8, cfg.getDouble("settings.sand_base_radius", 2.0));
         itemSpawnCheckRadius = Math.max(0.8, cfg.getDouble("settings.item_spawn_check_radius", 2.0));
         stealAlertCooldownMs = Math.max(500L, cfg.getLong("settings.steal_alert_cooldown_ms", 4000L));
+        stealInterruptOnDamage = cfg.getBoolean("settings.steal_interrupt_on_damage", true);
+        stealCoopMultiplier = Math.max(1.0, Math.min(3.0, cfg.getDouble("settings.steal_coop_multiplier", 1.5)));
         lowSandThreshold = Math.max(1, cfg.getInt("settings.low_sand_threshold", 3));
 
         respawnSeconds = Math.max(1, Math.min(30, cfg.getInt("settings.respawn_seconds", 5)));
         respawnProtectionSeconds = Math.max(0, Math.min(10, cfg.getInt("settings.respawn_protection_seconds", 2)));
+        reconnectGraceSeconds = Math.max(0, Math.min(120, cfg.getInt("settings.reconnect_grace_seconds", 20)));
         dropSandOnDeath = cfg.getBoolean("settings.drop_sand_on_death", true);
         keepBaseItemsOnDeath = cfg.getBoolean("settings.keep_base_items_on_death", true);
         invisBreakOnAttack = cfg.getBoolean("settings.invis_break_on_attack", true);
@@ -127,8 +135,10 @@ public class SandgameConfig {
 
         allowShopCommandInGame = cfg.getBoolean("settings.allow_shop_command_in_game", false);
         maxDevicesPerTeam = Math.max(1, cfg.getInt("settings.max_devices_per_team", 6));
-        coinGenInterval = Math.max(1, cfg.getInt("settings.coin_gen_interval", 3));
-        coinGenFastInterval = Math.max(1, cfg.getInt("settings.coin_gen_fast_interval", 1));
+        maxSandGenPerTeam = Math.max(1, cfg.getInt("settings.max_sand_gen_per_team", 1));
+        deviceNoPlaceRadius = Math.max(0.0, Math.min(12.0, cfg.getDouble("settings.device_no_place_radius", 3.5)));
+        coinGenInterval = Math.max(1, cfg.getInt("settings.coin_gen_interval", 6));
+        coinGenFastInterval = Math.max(1, cfg.getInt("settings.coin_gen_fast_interval", 3));
         sandGenInterval = Math.max(1, cfg.getInt("settings.sand_gen_interval", 30));
         towerRange = Math.max(1.5, cfg.getDouble("settings.tower_range", 5.0));
         towerInterval = Math.max(1, cfg.getInt("settings.tower_interval", 2));
@@ -144,6 +154,53 @@ public class SandgameConfig {
         }
         for (String key : new HashMap<>(messages).keySet()) {
             messages.put(key, cfg.getString("messages." + key, messages.get(key)));
+        }
+    }
+
+    public void saveTo(FileConfiguration cfg) {
+        cfg.set("settings.countdown", countdown);
+        cfg.set("settings.initial_sand", initialSand);
+        cfg.set("settings.start_countdown_seconds", startCountdownSeconds);
+        cfg.set("settings.min_players_per_team", minPlayersPerTeam);
+        cfg.set("settings.auto_balance_on_start", autoBalanceOnStart);
+        cfg.set("settings.income_per_second", incomePerSecond);
+        cfg.set("settings.emerald_value", emeraldValue);
+        cfg.set("settings.kill_reward", killReward);
+        cfg.set("settings.deliver_reward_per_sand", deliverRewardPerSand);
+        cfg.set("settings.steal_reward", stealReward);
+        cfg.set("settings.steal_ticks", stealTicks);
+        cfg.set("settings.steal_check_interval_ticks", stealCheckIntervalTicks);
+        cfg.set("settings.sand_base_radius", sandBaseRadius);
+        cfg.set("settings.item_spawn_check_radius", itemSpawnCheckRadius);
+        cfg.set("settings.steal_alert_cooldown_ms", stealAlertCooldownMs);
+        cfg.set("settings.steal_interrupt_on_damage", stealInterruptOnDamage);
+        cfg.set("settings.steal_coop_multiplier", stealCoopMultiplier);
+        cfg.set("settings.low_sand_threshold", lowSandThreshold);
+        cfg.set("settings.respawn_seconds", respawnSeconds);
+        cfg.set("settings.respawn_protection_seconds", respawnProtectionSeconds);
+        cfg.set("settings.reconnect_grace_seconds", reconnectGraceSeconds);
+        cfg.set("settings.drop_sand_on_death", dropSandOnDeath);
+        cfg.set("settings.keep_base_items_on_death", keepBaseItemsOnDeath);
+        cfg.set("settings.invis_break_on_attack", invisBreakOnAttack);
+        cfg.set("settings.invis_break_on_damaged", invisBreakOnDamaged);
+        cfg.set("settings.disable_fall_damage", disableFallDamage);
+        cfg.set("settings.allow_shop_command_in_game", allowShopCommandInGame);
+        cfg.set("settings.max_devices_per_team", maxDevicesPerTeam);
+        cfg.set("settings.max_sand_gen_per_team", maxSandGenPerTeam);
+        cfg.set("settings.device_no_place_radius", deviceNoPlaceRadius);
+        cfg.set("settings.coin_gen_interval", coinGenInterval);
+        cfg.set("settings.coin_gen_fast_interval", coinGenFastInterval);
+        cfg.set("settings.sand_gen_interval", sandGenInterval);
+        cfg.set("settings.tower_range", towerRange);
+        cfg.set("settings.tower_interval", towerInterval);
+        cfg.set("settings.tower_damage", towerDamage);
+        cfg.set("settings.tower_upgraded_damage", towerUpgradedDamage);
+        cfg.set("settings.bomb_radius", bombRadius);
+        cfg.set("settings.bomb_friendly_fire", bombFriendlyFire);
+        cfg.set("settings.bomb_require_target", bombRequireTarget);
+        cfg.set("settings.dropper_opens_team_menu", dropperOpensTeamMenu);
+        for (Map.Entry<String, Integer> entry : prices.entrySet()) {
+            cfg.set("prices." + entry.getKey(), entry.getValue());
         }
     }
 
@@ -175,7 +232,7 @@ public class SandgameConfig {
     }
 
     private void registerDefaultPrices() {
-        prices.put("sand", 1000);
+        prices.put("sand", 1200);
         prices.put("stonesword", 300);
         prices.put("ironsword", 600);
         prices.put("diamondsword", 1100);
@@ -195,13 +252,13 @@ public class SandgameConfig {
         prices.put("jumppotion", 300);
         prices.put("regenpotion", 300);
         prices.put("endpeal", 1000);
-        prices.put("coingen", 300);
-        prices.put("coingenfast", 300);
+        prices.put("coingen", 400);
+        prices.put("coingenfast", 400);
         prices.put("bomb", 300);
         prices.put("tower", 300);
         prices.put("towerdmg", 300);
         prices.put("towerarmor", 100);
-        prices.put("sandgen", 2000);
+        prices.put("sandgen", 2500);
     }
 
     private void registerDefaultMessages() {
@@ -231,6 +288,14 @@ public class SandgameConfig {
         messages.put("team_2_sand_steal", "<red><b><player></b> <gray>偷走了 <blue>蓝队 <gray>的 1 个沙子！（蓝队剩余 <blue><b><count></b><gray>）");
         messages.put("steal_alert_team_1", "<red><b>[警报]</b> <yellow>敌方正在偷取红队沙子！快回防！");
         messages.put("steal_alert_team_2", "<red><b>[警报]</b> <yellow>敌方正在偷取蓝队沙子！快回防！");
+        messages.put("steal_interrupted", "<red><b>你的偷沙进度已被敌方攻击打断！</b>");
+        messages.put("player_disconnected", "<yellow><b><player></b> <gray>已断线，可在 <white><seconds> <gray>秒内重连返回对局。");
+        messages.put("player_reconnected", "<green><b><player></b> <gray>已重连并回到对局！");
+        messages.put("player_forfeit_disconnect", "<red><b><player></b> <gray>重连超时，已自动离队。");
+        messages.put("device_forbidden_zone", "<red>出生点/沙库/资源刷新点周围 <yellow><radius> <red>格内禁止放置设备！");
+        messages.put("sand_gen_limit", "<red>每队最多只能放置 <yellow><count> <red>台沙子生成器！");
+        messages.put("end_rank_header", "<gold><b>=== 本场综合贡献榜 ===");
+        messages.put("end_rank_line", "<gray>#<rank> <white><player> <dark_gray>| <gray>击杀 <white><kills> <gray>交沙 <yellow><delivered> <gray>偷沙 <gold><stolen> <gray>死亡 <dark_gray><deaths>");
         messages.put("kill_broadcast", "<killer> <gray>击败了 <victim><gray>！（+<reward> 金币）");
         messages.put("kill_by_tower", "<victim> <gray>被 <team><gray>的防御塔击倒了！");
         messages.put("kill_by_void", "<victim> <gray>跌入了虚空！");

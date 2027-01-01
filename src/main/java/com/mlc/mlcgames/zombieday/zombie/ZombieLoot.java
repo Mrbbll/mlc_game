@@ -41,11 +41,15 @@ public class ZombieLoot {
             new LootEntry(emerald, 1),
             new LootEntry(emerald, 1)
         );
+        ItemStack bossEmerald = Item.emerald.clone();
+        bossEmerald.setAmount(Math.min(64, playerCount * 6 + 12));
         addLoot(Zombietype.BOSS.getType(),
-                new LootEntry(Item.key,1),
-            new LootEntry(emerald, 1),
-                new LootEntry(emerald, 1),
-                new LootEntry(emerald, 1)
+            new LootEntry(bossEmerald, 1),
+            new LootEntry(Item.emerald.clone(), 1),
+            new LootEntry(Item.grenade.clone(), 0.5),
+            new LootEntry(Item.molotov.clone(), 0.5),
+            new LootEntry(Item.landmine.clone(), 0.4),
+            new LootEntry(Item.turret.clone(), 0.15)
         );
     }
 

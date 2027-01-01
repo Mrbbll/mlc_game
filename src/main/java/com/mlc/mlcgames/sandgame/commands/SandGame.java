@@ -11,6 +11,7 @@ import com.mlc.mlcgames.sandgame.listener.Sand_Game_Teamselect_Listener;
 import com.mlc.mlcgames.sandgame.managers.Bossbarmanager;
 import com.mlc.mlcgames.sandgame.managers.DeviceManager;
 import com.mlc.mlcgames.sandgame.managers.Sidebarmanager;
+import com.mlc.mlcgames.sandgame.menus.SandGameConfigGui;
 import com.mlc.mlcgames.sandgame.menus.SandGameMenu;
 import com.mlc.mlcgames.sandgame.menus.ShopMenu;
 import org.bukkit.Bukkit;
@@ -137,6 +138,14 @@ public class SandGame implements TabExecutor {
                 if (!requireAdmin(sender)) return true;
                 handleClearOld(sender, args);
             }
+            case "config", "editor" -> {
+                if (!requireAdmin(sender)) return true;
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(miniMessage.deserialize("<red>只有玩家可打开配置菜单。"));
+                    return true;
+                }
+                SandGameConfigGui.open(player);
+            }
             default -> sendHelp(sender);
         }
         return true;
@@ -160,6 +169,7 @@ public class SandGame implements TabExecutor {
         if (Sandgame.ready_loc != null && Sandgame.ready_loc.getWorld() != null) {
             player.teleport(Sandgame.ready_loc);
         }
+        itemmanager.giveTeamSelector(player);
         player.sendMessage(Sandgame.config.prefixed("team_join_prepare"));
         Bossbarmanager.updateBossBar();
         Sidebarmanager.updatesidebar();
@@ -381,6 +391,7 @@ public class SandGame implements TabExecutor {
             sender.sendMessage(miniMessage.deserialize("<red>/sandgame tpto <点位> <gray>- 传送至指定点位"));
             sender.sendMessage(miniMessage.deserialize("<red>/sandgame give <money|sand> <玩家> <数量>"));
             sender.sendMessage(miniMessage.deserialize("<red>/sandgame clearold [all] [半径] <gray>- 清理旧地图残留机器与全息"));
+            sender.sendMessage(miniMessage.deserialize("<red>/sandgame config <gray>- 打开可视化配置菜单（点位/数值/价格）"));
         }
     }
 
@@ -395,7 +406,7 @@ public class SandGame implements TabExecutor {
         if (args.length == 1) {
             List<String> list = new ArrayList<>(List.of("join", "leave", "team", "stats", "shop", "help"));
             if (sender.hasPermission(ADMIN_PERM)) {
-                list.addAll(List.of("start", "end", "reload", "status", "setloc", "tpto", "give", "clearold"));
+                list.addAll(List.of("start", "end", "reload", "status", "setloc", "tpto", "give", "clearold", "config"));
             }
             return filterPrefix(list, args[0]);
         }

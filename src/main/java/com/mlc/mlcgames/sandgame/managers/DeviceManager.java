@@ -114,10 +114,12 @@ public class DeviceManager {
     private static final List<String> LEGACY_MACHINE_LABELS = List.of(
             "红队·金币生成器", "蓝队·金币生成器",
             "红队·沙子生成器", "蓝队·沙子生成器",
-            "红队·防御塔", "蓝队·防御塔"
+            "红队·防御塔", "蓝队·防御塔",
+            "下次产出"
     );
     private static final List<String> LEGACY_HOLOGRAM_LABELS = List.of(
             "红队沙库", "蓝队沙库",
+            "剩余金沙", "己方踩入交沙", "敌方停留偷沙",
             "中央金沙刷新点", "道具生成点", "绿宝石币刷新点"
     );
     private static final List<Material> LEGACY_MACHINE_MATERIALS = List.of(
@@ -146,7 +148,37 @@ public class DeviceManager {
         return count;
     }
 
-    // 放置设备；空间不足/达到上限返回 null（并发送提示）
+    public static int countDevicesOfTypeForTeam(int teamId, DeviceType type) {
+        int count = 0;
+        for (Device d : devices) {
+            if (d.teamId == teamId && d.type == type) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public static boolean isInForbiddenZone(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        double radius = Sandgame.config.deviceNoPlaceRadius;
+        if (radius <= 0.0) return false;
+        Location[] protectedPoints = {
+                Sandgame.team_1_loc, Sandgame.team_2_loc,
+                Sandgame.team_1_sand_loc, Sandgame.team_2_sand_loc,
+                Sandgame.sand_spawn_loc,
+                Sandgame.item_spawn_loc_1, Sandgame.item_spawn_loc_2
+        };
+        for (Location p : protectedPoints) {
+            if (p != null && p.getWorld() != null && p.getWorld().equals(loc.getWorld())) {
+                if (com.mlc.mlcgames.sandgame.core.SandgameRules.isInForbiddenZone(loc.distance(p), radius)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // 放置设备；空间不足/禁放区/达到上限返回 null（并发送提示）
     public static Device placeDevice(DeviceType type, Player owner, Location loc) {
         int teamId = Sandgame.getTeamId(owner);
         if (teamId == 0) {
@@ -155,6 +187,17 @@ public class DeviceManager {
         if (countDevicesForTeam(teamId) >= Sandgame.config.maxDevicesPerTeam) {
             owner.sendMessage(Sandgame.config.prefixed("device_limit",
                     SandgameConfig.unparsed("count", Sandgame.config.maxDevicesPerTeam)));
+            return null;
+        }
+        if (type == DeviceType.SAND_GENERATOR
+                && countDevicesOfTypeForTeam(teamId, DeviceType.SAND_GENERATOR) >= Sandgame.config.maxSandGenPerTeam) {
+            owner.sendMessage(Sandgame.config.prefixed("sand_gen_limit",
+                    SandgameConfig.unparsed("count", Sandgame.config.maxSandGenPerTeam)));
+            return null;
+        }
+        if (isInForbiddenZone(loc)) {
+            owner.sendMessage(Sandgame.config.prefixed("device_forbidden_zone",
+                    SandgameConfig.unparsed("radius", Sandgame.config.deviceNoPlaceRadius)));
             return null;
         }
         if (loc == null || loc.getWorld() == null || findDeviceNear(loc, 1.4) != null || !loc.getBlock().isPassable()) {
@@ -512,6 +555,7 @@ public class DeviceManager {
         }
         devices.clear();
         removeTaggedDeviceEntities();
+        purgeLegacyInArenaWorlds();
     }
 
     /** 清理已加载区块中带有设备标签的残留实体（含重启/崩服后遗留的设备）。 */
@@ -529,17 +573,86 @@ public class DeviceManager {
         return removed;
     }
 
-    /** 区块加载时顺手清理此前因未加载而未能删除的残留设备/全息实体。 */
+    /** 区块加载时顺手清理此前因未加载或旧版本无标签而遗留的设备/全息实体。 */
     public static int removeTaggedEntitiesInChunk(Chunk chunk) {
         if (chunk == null) return 0;
         int removed = 0;
         NamespacedKey devKey = deviceEntityKey();
         NamespacedKey holoKey = Sandgame.hologramEntityKey();
-        for (Entity entity : chunk.getEntities()) {
+        List<Location> legacyMachineLocs = new ArrayList<>();
+        Entity[] entities = chunk.getEntities();
+
+        for (Entity entity : entities) {
             if (!(entity instanceof Display)) continue;
             var pdc = entity.getPersistentDataContainer();
             if (pdc.has(devKey, PersistentDataType.BYTE) || pdc.has(holoKey, PersistentDataType.BYTE)) {
                 entity.remove();
+                removed++;
+                continue;
+            }
+            if (entity instanceof TextDisplay text) {
+                String plain = PlainTextComponentSerializer.plainText().serialize(text.text());
+                boolean isMachine = isLegacyMachineText(plain);
+                boolean isHologram = isLegacyHologramText(plain);
+                if (isMachine || isHologram) {
+                    if (isMachine) {
+                        legacyMachineLocs.add(text.getLocation().clone());
+                    }
+                    text.remove();
+                    removed++;
+                }
+            }
+        }
+        if (!legacyMachineLocs.isEmpty()) {
+            for (Entity entity : entities) {
+                if (!(entity instanceof BlockDisplay bd) || !bd.isValid()) continue;
+                if (!LEGACY_MACHINE_MATERIALS.contains(bd.getBlock().getMaterial())) continue;
+                for (Location ml : legacyMachineLocs) {
+                    if (bd.getLocation().distance(ml) <= 3.2) {
+                        bd.remove();
+                        removed++;
+                        break;
+                    }
+                }
+            }
+        }
+        return removed;
+    }
+
+    /** 扫描沙子游戏涉及的所有世界已加载区块，安全清除旧版无标签机器与场地全息（不影响 shop 等无关实体）。 */
+    public static int purgeLegacyInArenaWorlds() {
+        int removed = 0;
+        for (World world : Sandgame.arenaWorlds()) {
+            removed += purgeLegacyEntitiesInWorld(world, false);
+        }
+        return removed;
+    }
+
+    private static int purgeLegacyEntitiesInWorld(World world, boolean includeStandaloneCubes) {
+        if (world == null) return 0;
+        int removed = 0;
+        List<Location> machineLocations = new ArrayList<>();
+        for (TextDisplay text : world.getEntitiesByClass(TextDisplay.class)) {
+            String plain = PlainTextComponentSerializer.plainText().serialize(text.text());
+            boolean isMachine = isLegacyMachineText(plain);
+            boolean isHologram = isLegacyHologramText(plain);
+            if (isMachine || isHologram) {
+                if (isMachine) {
+                    machineLocations.add(text.getLocation().clone());
+                }
+                text.remove();
+                removed++;
+            }
+        }
+        for (BlockDisplay bd : world.getEntitiesByClass(BlockDisplay.class)) {
+            if (!LEGACY_MACHINE_MATERIALS.contains(bd.getBlock().getMaterial())) continue;
+            if (isNearAny(bd.getLocation(), machineLocations, 3.2)) {
+                bd.remove();
+                removed++;
+                continue;
+            }
+            if (includeStandaloneCubes && looksLikeLegacyMachineCube(bd)) {
+                bd.remove();
                 removed++;
             }
         }
@@ -560,8 +673,8 @@ public class DeviceManager {
         for (TextDisplay text : world.getEntitiesByClass(TextDisplay.class)) {
             if (text.getLocation().distance(center) > r) continue;
             String plain = PlainTextComponentSerializer.plainText().serialize(text.text());
-            boolean isMachine = LEGACY_MACHINE_LABELS.stream().anyMatch(plain::contains);
-            boolean isHologram = LEGACY_HOLOGRAM_LABELS.stream().anyMatch(plain::contains);
+            boolean isMachine = isLegacyMachineText(plain);
+            boolean isHologram = isLegacyHologramText(plain);
             if (isMachine || isHologram) {
                 if (isMachine) {
                     machineLocations.add(text.getLocation().clone());
@@ -576,29 +689,43 @@ public class DeviceManager {
             Material mat = bd.getBlock().getMaterial();
             if (!LEGACY_MACHINE_MATERIALS.contains(mat)) continue;
 
-            boolean nearOldMachine = false;
-            for (Location ml : machineLocations) {
-                if (bd.getLocation().distance(ml) <= 2.8) {
-                    nearOldMachine = true;
-                    break;
-                }
-            }
-            if (nearOldMachine) {
+            if (isNearAny(bd.getLocation(), machineLocations, 3.2)) {
                 bd.remove();
                 removed++;
                 continue;
             }
-            if (includeStandaloneCubes) {
-                Vector3f scale = bd.getTransformation().getScale();
-                boolean looksLikeMain = Math.abs(scale.x - 0.9f) < 0.05f && Math.abs(scale.y - 0.9f) < 0.05f && Math.abs(scale.z - 0.9f) < 0.05f;
-                boolean looksLikeUpgrade = Math.abs(scale.x - 0.38f) < 0.05f && Math.abs(scale.y - 0.38f) < 0.05f && Math.abs(scale.z - 0.38f) < 0.05f;
-                if (looksLikeMain || looksLikeUpgrade) {
-                    bd.remove();
-                    removed++;
-                }
+            if (includeStandaloneCubes && looksLikeLegacyMachineCube(bd)) {
+                bd.remove();
+                removed++;
             }
         }
         return removed;
+    }
+
+    private static boolean isLegacyMachineText(String plain) {
+        if (plain == null || plain.isEmpty()) return false;
+        return LEGACY_MACHINE_LABELS.stream().anyMatch(plain::contains);
+    }
+
+    private static boolean isLegacyHologramText(String plain) {
+        if (plain == null || plain.isEmpty()) return false;
+        return LEGACY_HOLOGRAM_LABELS.stream().anyMatch(plain::contains);
+    }
+
+    private static boolean isNearAny(Location target, List<Location> centers, double maxDist) {
+        for (Location ml : centers) {
+            if (target.getWorld() == ml.getWorld() && target.distance(ml) <= maxDist) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean looksLikeLegacyMachineCube(BlockDisplay bd) {
+        Vector3f scale = bd.getTransformation().getScale();
+        boolean looksLikeMain = Math.abs(scale.x - 0.9f) < 0.05f && Math.abs(scale.y - 0.9f) < 0.05f && Math.abs(scale.z - 0.9f) < 0.05f;
+        boolean looksLikeUpgrade = Math.abs(scale.x - 0.38f) < 0.05f && Math.abs(scale.y - 0.38f) < 0.05f && Math.abs(scale.z - 0.38f) < 0.05f;
+        return looksLikeMain || looksLikeUpgrade;
     }
 
     private static void updateDeviceLabel(Device d) {

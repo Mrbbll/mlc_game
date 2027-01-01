@@ -3,34 +3,59 @@ package com.mlc.mlcgames.zombieday.gamephase;
 import com.mlc.mlcgames.Gamesidebar;
 import com.mlc.mlcgames.Teammanager;
 import com.mlc.mlcgames.zombieday.Zombiedaygame;
-import com.mlc.mlcgames.zombieday.managers.areamanager;
-import net.kyori.adventure.title.TitlePart;
+import com.mlc.mlcgames.zombieday.listener.EntityListener;
+import com.mlc.mlcgames.zombieday.managers.ZombiedayHud;
+import com.mlc.mlcgames.zombieday.managers.ZombiedayStats;
+import com.mlc.mlcgames.zombieday.managers.ZombiedayStats.EndReason;
+import com.mlc.mlcgames.zombieday.managers.AreaManager;
+import com.mlc.mlcgames.zombieday.tactical.TacticalManager;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.FireworkEffect;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.entity.*;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.inventory.meta.FireworkMeta;
 
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 
 import static com.mlc.mlcgames.Mlcgames.bankgame;
 import static com.mlc.mlcgames.Mlcgames.instance;
 import static com.mlc.mlcgames.Mlcgames.miniMessage;
+import static com.mlc.mlcgames.Mlcgames.server;
 import static com.mlc.mlcgames.Mlcgames.zombiedayConfiguration;
 import static com.mlc.mlcgames.zombieday.Zombiedaygame.*;
 
 public class End {
     public static void end() {
+        end(EndReason.FORCE);
+    }
+
+    public static void end(EndReason reason) {
+        int reachedTurn = Math.max(Zombiedaygame.turn, ZombiedayStats.getPeakTurn());
+        int unlockedAreaCount = Zombiedaygame.unlockedAreas;
+        int totalKills = ZombiedayStats.getTotalKills();
+        String duration = ZombiedayStats.formatDuration();
+        UUID mvpId = ZombiedayStats.getMvp();
+
         Zombiedaygame.isstart = false;
         Zombiedaygame.turn = 0;
         Zombiedaygame.zombiecount = 0;
         Zombiedaygame.countdown = 120;
-        Zombiedaygame.requirekeynum = 1;
+        Zombiedaygame.unlockedAreas = 0;
+        TacticalManager.clearAll();
+        ZombiedayHud.hideWaveBar();
+        ZombiedayHud.clearHolograms();
 
         Set<Player> affectedPlayers = new HashSet<>();
         if (Zombiedaygame.players != null) {
@@ -50,23 +75,66 @@ public class End {
             Zombiedaygame.zombies.clear();
         }
 
-        if (gameworld != null) {
-            for (Entity entity : gameworld.getEntities()) {
+        org.bukkit.World activeWorld = Zombiedaygame.getGameWorld();
+        if (activeWorld != null) {
+            for (Entity entity : activeWorld.getEntities()) {
                 if (entity instanceof Zombie || entity instanceof Wolf
                         || entity instanceof org.bukkit.entity.Item
                         || entity instanceof IronGolem || entity instanceof Arrow
-                        || entity instanceof Silverfish || entity instanceof Slime) {
+                        || entity instanceof Silverfish || entity instanceof Slime
+                        || TacticalManager.isTurretEntity(entity)) {
                     entity.remove();
                 }
             }
         }
+        EntityListener.clearDownedDrops();
+
+        if (!affectedPlayers.isEmpty()) {
+            String header = switch (reason) {
+                case VICTORY -> "<b><#55ff88>🎉 僵尸末日 · 通关胜利！</b>";
+                case DEFEAT -> "<b><#ff3344>☠ 僵尸末日 · 全员阵亡</b>";
+                case FORCE -> "<b><#ffaa33>僵尸末日 · 对局结束</b>";
+            };
+            server.broadcast(miniMessage.deserialize(header));
+            server.broadcast(miniMessage.deserialize(
+                    "<gray>坚持波数: <yellow>" + reachedTurn + "/" + Zombiedaygame.maxTurns
+                            + "</yellow> | 时长: <white>" + duration
+                            + "</white> | 总击杀: <#ff6666>" + totalKills
+                            + "</#ff6666> | 解锁区域: <#55ff88>" + unlockedAreaCount + "</#55ff88></gray>"
+            ));
+            if (mvpId != null) {
+                server.broadcast(miniMessage.deserialize(
+                        "<gold><b>★ 本局 MVP:</b></gold> <white>" + ZombiedayStats.getName(mvpId)
+                                + "</white> <gray>(击杀 <yellow>" + ZombiedayStats.getKills(mvpId) + "</yellow>)</gray>"
+                ));
+            }
+        }
 
         Location returnLoc = resolveReturnLocation();
+        if (reason == EndReason.VICTORY && returnLoc != null && returnLoc.getWorld() != null && instance.isEnabled()) {
+            spawnVictoryFirework(returnLoc);
+        }
+
+        String titleStr = switch (reason) {
+            case VICTORY -> "<b><#55ff88>胜利通关！</b>";
+            case DEFEAT -> "<b><#ff3344>防线失守</b>";
+            case FORCE -> "<b><#ffaa33>游戏结束</b>";
+        };
+        String subStr = switch (reason) {
+            case VICTORY -> "<yellow>成功守住全部 " + Zombiedaygame.maxTurns + " 波尸潮（总击杀 " + totalKills + "）</yellow>";
+            case DEFEAT -> "<gray>坚持到第 " + reachedTurn + " 波 | 总击杀 " + totalKills + "</gray>";
+            case FORCE -> "<gray>管理员已结束本局</gray>";
+        };
+        Sound endSound = switch (reason) {
+            case VICTORY -> Sound.UI_TOAST_CHALLENGE_COMPLETE;
+            case DEFEAT -> Sound.ENTITY_WITHER_DEATH;
+            case FORCE -> Sound.ENTITY_VILLAGER_NO;
+        };
+
         for (Player player : affectedPlayers) {
             if (player == null || !player.isOnline()) {
                 continue;
             }
-            player.sendTitlePart(TitlePart.TITLE, miniMessage.deserialize("<b><#ff0033>游戏结束"));
             if (returnLoc != null) {
                 player.setRespawnLocation(returnLoc, true);
             }
@@ -80,15 +148,15 @@ public class End {
                         player.spigot().respawn();
                     }
                     restoreAndTeleport(player, returnLoc);
+                    showEndFeedback(player, titleStr, subStr, endSound);
                 }, 1L);
             } else {
                 restoreAndTeleport(player, returnLoc);
+                showEndFeedback(player, titleStr, subStr, endSound);
             }
         }
 
-        if (Teammanager.zombieday_team != null) {
-            Teammanager.cleanTeam(Teammanager.zombieday_team);
-        }
+        // 保留 zombieday_team 以便大厅按开始按钮/命令方块直接再开一局（与旧版和沙子游戏一致）
         if (Zombiedaygame.players != null) {
             Zombiedaygame.players.clear();
         }
@@ -99,16 +167,16 @@ public class End {
             Zombiedaygame.obstacles.clear();
         }
         if (arealoc1 != null && arealoc1.getWorld() != null) {
-            areamanager.initarea(arealoc1);
+            AreaManager.initarea(arealoc1);
         }
         if (arealoc2 != null && arealoc2.getWorld() != null) {
-            areamanager.initarea(arealoc2);
+            AreaManager.initarea(arealoc2);
         }
         if (arealoc3 != null && arealoc3.getWorld() != null) {
-            areamanager.initarea(arealoc3);
+            AreaManager.initarea(arealoc3);
         }
         if (arealoc4 != null && arealoc4.getWorld() != null) {
-            areamanager.initarea(arealoc4);
+            AreaManager.initarea(arealoc4);
         }
         if (Zombiedaygame.obstaclebreaktime != null) {
             Zombiedaygame.obstaclebreaktime.clear();
@@ -153,9 +221,34 @@ public class End {
         }
     }
 
+    private static void showEndFeedback(Player player, String titleStr, String subStr, Sound sound) {
+        player.showTitle(Title.title(
+                miniMessage.deserialize(titleStr),
+                miniMessage.deserialize(subStr),
+                Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2600), Duration.ofMillis(600))
+        ));
+        player.playSound(player.getLocation(), sound, 0.9f, 1.0f);
+    }
+
+    private static void spawnVictoryFirework(Location loc) {
+        loc.getWorld().spawn(loc.clone().add(0, 1.5, 0), Firework.class, fw -> {
+            FireworkMeta meta = fw.getFireworkMeta();
+            meta.addEffect(FireworkEffect.builder()
+                    .with(FireworkEffect.Type.BALL_LARGE)
+                    .withColor(Color.LIME, Color.YELLOW, Color.AQUA)
+                    .withFlicker()
+                    .build());
+            meta.setPower(1);
+            fw.setFireworkMeta(meta);
+        });
+    }
+
     private static Location resolveReturnLocation() {
         if (Zombiedaygame.prepareloc != null && Zombiedaygame.prepareloc.getWorld() != null) {
             return Zombiedaygame.prepareloc;
+        }
+        if (Zombiedaygame.lobbyloc != null && Zombiedaygame.lobbyloc.getWorld() != null) {
+            return Zombiedaygame.lobbyloc;
         }
         if (zombiedayConfiguration != null) {
             Location lobby = zombiedayConfiguration.getLocation("location.lobby");

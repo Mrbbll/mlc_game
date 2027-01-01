@@ -2,8 +2,32 @@ time:
   # 效果持续时间
   effectduration: 10
 game:
+  # 默认难度 (NORMAL / HARD / INSANE / TORMENT)
+  difficulty: NORMAL
   # 最大波数（通关条件）
   max_turns: 30
+area:
+  # 首个区域解锁货币价格
+  base_cost: 32
+  # 每解锁一个区域递增价格
+  step_cost: 32
+tactical:
+  # 火防线持续时间（秒）
+  campfire_duration_seconds: 40
+  # 自动炮台持续时间（秒）
+  turret_duration_seconds: 45
+  # 自动炮台射程（格）
+  turret_range: 14.0
+  # 自动炮台单发伤害
+  turret_damage: 8.0
+  # 战术道具商店价格（单位：货币）
+  price:
+    campfire: 24
+    cobweb: 16
+    landmine: 28
+    molotov: 20
+    stone_wall: 16
+    turret: 96
 zombie:
   # 僵尸伤害倍率
   damage_multiplier: 1.0

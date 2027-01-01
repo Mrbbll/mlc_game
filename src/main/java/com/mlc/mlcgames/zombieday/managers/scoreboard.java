@@ -28,15 +28,17 @@ public class scoreboard {
     }
 
     public static void renderSidebar(){
-        setLine(scoreboard, 1,miniMessage.deserialize("<b><#02a82e>ZOMBIE DAY"));
-        setLine(scoreboard, 2,miniMessage.deserialize("<b>难度："+ Zombiedaygame.difficulty.withcolor()));
-        setLine(scoreboard, 3,miniMessage.deserialize("轮数："+ Zombiedaygame.turn));
-        setLine(scoreboard, 4,miniMessage.deserialize(getplayerheadicon()));
-        setLine(scoreboard, 5,miniMessage.deserialize("剩余僵尸数："+ Zombiedaygame.zombiecount));
-        setLine(scoreboard, 6,miniMessage.deserialize("time："+ Zombiedaygame.countdown));
-        setLine(scoreboard, 7,miniMessage.deserialize("使用下蹲加切换副手打开垃圾桶"));
-        setLine(scoreboard, 8,null);
-        setLine(scoreboard, 9,null);
+        boolean isNight = Zombiedaygame.countdown <= 90;
+        String timeTag = isNight ? "<#ff6666>夜晚</#ff6666> " : "<#ffdd55>白天</#ffdd55> ";
+        setLine(scoreboard, 1, miniMessage.deserialize("<b><#2ee05a>僵尸末日</b>"));
+        setLine(scoreboard, 2, miniMessage.deserialize("<gray>难度: </gray><b>" + Zombiedaygame.difficulty.withcolor() + "</b>"));
+        setLine(scoreboard, 3, miniMessage.deserialize("<gray>波数: </gray><#ffaa33><b>" + Zombiedaygame.turn + "</b></#ffaa33><dark_gray>/" + Zombiedaygame.maxTurns + "</dark_gray>"));
+        setLine(scoreboard, 4, miniMessage.deserialize("<gray>存活: </gray>" + getplayerheadicon()));
+        setLine(scoreboard, 5, miniMessage.deserialize("<gray>僵尸: </gray><#ff5555><b>" + Zombiedaygame.zombiecount + "</b></#ff5555>"));
+        setLine(scoreboard, 6, miniMessage.deserialize(timeTag + "<white>" + Math.max(0, Zombiedaygame.countdown) + "s</white>"));
+        setLine(scoreboard, 7, miniMessage.deserialize("<gray>开区: </gray><#55ff88>" + Zombiedaygame.getNextAreaCost() + " 币</#55ff88>"));
+        setLine(scoreboard, 8, miniMessage.deserialize("<gray>击杀: </gray><yellow>" + ZombiedayStats.getTotalKills() + "</yellow>"));
+        setLine(scoreboard, 9, miniMessage.deserialize("<dark_gray>潜行+F 打开垃圾桶</dark_gray>"));
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);
     }
 

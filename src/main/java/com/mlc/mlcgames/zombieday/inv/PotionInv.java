@@ -81,7 +81,7 @@ public class PotionInv {
                 merchantRecipe10));
     }
     public static void open(Player player) {
-        InventoryView inv = MenuType.MERCHANT.builder().merchant(merchant).title(Component.text("Potion")).checkReachable(false).build(player);
+        InventoryView inv = MenuType.MERCHANT.builder().merchant(merchant).title(Component.text("药水补给贩卖机")).checkReachable(false).build(player);
         player.openInventory(inv);
     }
 

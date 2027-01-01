@@ -53,9 +53,10 @@ public class end {
         Sandgame.phase = Sandgame.Phase.ENDING;
         Sandgame.isstart = false;
 
-        // 取消全部调度器任务（修复原先未取消 StealTimer / 复活倒计时的泄漏）
+        // 取消全部调度器任务（修复原先未取消 StealTimer / 复活任务 / 重连宽限任务的泄漏）
         Sandgame.cancelStartCountdown();
         Sandgame.cancelAllRespawnTasks();
+        Sandgame.clearAllReconnectSessions();
         if (Sandgame.timer != null) {
             Sandgame.timer.cancel();
             Sandgame.timer = null;
@@ -76,17 +77,31 @@ public class end {
         UUID mvpUuid = Sandgame.stats.getMvp();
 
         if (broadcastSummary) {
-            instance.getServer().broadcast(end_msg);
-            instance.getServer().broadcast(Sandgame.config.prefixed("end_summary",
+            Sandgame.broadcast(end_msg);
+            Sandgame.broadcast(Sandgame.config.prefixed("end_summary",
                     SandgameConfig.unparsed("duration", duration),
                     SandgameConfig.unparsed("team1_sand", Sandgame.team_1_sand_count),
                     SandgameConfig.unparsed("team2_sand", Sandgame.team_2_sand_count)));
             if (mvpUuid != null) {
-                instance.getServer().broadcast(Sandgame.config.prefixed("end_mvp",
+                Sandgame.broadcast(Sandgame.config.prefixed("end_mvp",
                         SandgameConfig.unparsed("player", Sandgame.stats.getName(mvpUuid)),
                         SandgameConfig.unparsed("kills", Sandgame.stats.getKills(mvpUuid)),
                         SandgameConfig.unparsed("delivered", Sandgame.stats.getSandDelivered(mvpUuid)),
                         SandgameConfig.unparsed("stolen", Sandgame.stats.getSandStolen(mvpUuid))));
+            }
+            var top3 = Sandgame.stats.getTopByScore(3);
+            if (!top3.isEmpty()) {
+                Sandgame.broadcast(Sandgame.config.prefixed("end_rank_header"));
+                for (int i = 0; i < top3.size(); i++) {
+                    UUID u = top3.get(i);
+                    Sandgame.broadcast(Sandgame.config.prefixed("end_rank_line",
+                            SandgameConfig.unparsed("rank", i + 1),
+                            SandgameConfig.unparsed("player", Sandgame.stats.getName(u)),
+                            SandgameConfig.unparsed("kills", Sandgame.stats.getKills(u)),
+                            SandgameConfig.unparsed("delivered", Sandgame.stats.getSandDelivered(u)),
+                            SandgameConfig.unparsed("stolen", Sandgame.stats.getSandStolen(u)),
+                            SandgameConfig.unparsed("deaths", Sandgame.stats.getDeaths(u))));
+                }
             }
         }
 

@@ -7,6 +7,14 @@ bankgame:
   breaklocktime: 10
   lightbreaktime: 10
   lightfixtime: 20
+  savetime: 10
+  diamondScore: 50
+  emeraldScore: 100
+  goldScore: 9000
+  interactRadius: 1.5
+  interactHeight: 1.5
+  keyGuaranteeBarrels: 10
+  broadcastEnemyJobs: false
   tvtgametime: 400
   tvpgametime: 400
   bankgameLocation: ''

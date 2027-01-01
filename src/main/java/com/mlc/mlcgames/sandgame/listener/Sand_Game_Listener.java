@@ -10,6 +10,7 @@ import com.mlc.mlcgames.sandgame.items.shopmenuitem;
 import com.mlc.mlcgames.sandgame.managers.Bossbarmanager;
 import com.mlc.mlcgames.sandgame.managers.DeviceManager;
 import com.mlc.mlcgames.sandgame.managers.Sidebarmanager;
+import com.mlc.mlcgames.sandgame.managers.StealTimer;
 import com.mlc.mlcgames.sandgame.menus.ShopMenu;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.title.Title;
@@ -95,16 +96,16 @@ public class Sand_Game_Listener implements Listener {
                 Sandgame.stats.addMoney(killer.getUniqueId(), reward);
             }
             killer.playSound(killer.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.4f);
-            instance.getServer().broadcast(Sandgame.config.prefixed("kill_broadcast",
+            Sandgame.broadcast(Sandgame.config.prefixed("kill_broadcast",
                     Placeholder.parsed("killer", coloredName(killer)),
                     Placeholder.parsed("victim", victimTag),
                     SandgameConfig.unparsed("reward", reward)));
         } else if (towerTeam != null) {
-            instance.getServer().broadcast(Sandgame.config.prefixed("kill_by_tower",
+            Sandgame.broadcast(Sandgame.config.prefixed("kill_by_tower",
                     Placeholder.parsed("victim", victimTag),
                     Placeholder.parsed("team", Sandgame.teamDisplayName(towerTeam))));
         } else if (byVoid) {
-            instance.getServer().broadcast(Sandgame.config.prefixed("kill_by_void",
+            Sandgame.broadcast(Sandgame.config.prefixed("kill_by_void",
                     Placeholder.parsed("victim", victimTag)));
         }
 
@@ -269,6 +270,9 @@ public class Sand_Game_Listener implements Listener {
         if (SandgameRules.shouldBreakInvisibility(true, false, Sandgame.config.invisBreakOnAttack, Sandgame.config.invisBreakOnDamaged)) {
             victim.removePotionEffect(PotionEffectType.INVISIBILITY);
         }
+
+        // 受敌方攻击时打断偷沙进度
+        StealTimer.interruptThief(victim);
     }
 
     private Player resolvePlayerAttacker(Entity damager) {
@@ -535,24 +539,62 @@ public class Sand_Game_Listener implements Listener {
         Player player = event.getPlayer();
         if (!Sandgame.isSandgamePlayer(player)) return;
 
+        int teamId = Sandgame.getTeamId(player);
         // 对局中掉线掉落所带金沙，避免关键资源随掉线消失
         if (Sandgame.isstart && Sandgame.isActiveTeamPlayer(player)) {
             dropPlayerSand(player, player.getLocation());
+            StealTimer.interruptThief(player);
         }
         Sandgame.cancelRespawnTask(player.getUniqueId());
         Sandgame.spawnProtectionUntilMs.remove(player.getUniqueId());
         Bossbarmanager.hideFor(player);
-        Teammanager.removePlayerFromTeam(player);
 
         if (!Sandgame.isstart) {
+            Teammanager.removePlayerFromTeam(player);
             Sidebarmanager.updatesidebar();
             Bossbarmanager.updateBossBar();
             return;
         }
 
-        int online1 = Teammanager.getteamplayer(Teammanager.sandgame_team_1).size();
-        int online2 = Teammanager.getteamplayer(Teammanager.sandgame_team_2).size();
-        int winner = SandgameRules.evaluateWinner(Sandgame.team_1_sand_count, Sandgame.team_2_sand_count, online1, online2);
+        int graceSeconds = Sandgame.config.reconnectGraceSeconds;
+        if (graceSeconds > 0 && teamId != 0) {
+            final var uuid = player.getUniqueId();
+            final String playerName = player.getName();
+            long deadlineMs = System.currentTimeMillis() + graceSeconds * 1000L;
+            Sandgame.clearReconnectSession(uuid);
+            BukkitTask expireTask = new BukkitRunnable() {
+                @Override
+                public void run() {
+                    Sandgame.disconnectedPlayers.remove(uuid);
+                    if (!Sandgame.isstart) {
+                        return;
+                    }
+                    org.bukkit.scoreboard.Team team = teamId == 1 ? Teammanager.sandgame_team_1 : Teammanager.sandgame_team_2;
+                    team.removeEntry(playerName);
+                    Sandgame.broadcast(Sandgame.config.prefixed("player_forfeit_disconnect",
+                            SandgameConfig.unparsed("player", playerName)));
+                    int eff1 = Sandgame.effectiveTeamCount(1);
+                    int eff2 = Sandgame.effectiveTeamCount(2);
+                    int winner = SandgameRules.evaluateWinner(Sandgame.team_1_sand_count, Sandgame.team_2_sand_count, eff1, eff2);
+                    if (winner != 0) {
+                        end.endgame_with_winner(winner);
+                    } else {
+                        Sidebarmanager.updatesidebar();
+                    }
+                }
+            }.runTaskLater(instance, graceSeconds * 20L);
+            Sandgame.disconnectedPlayers.put(uuid, new Sandgame.ReconnectSession(teamId, deadlineMs, expireTask));
+            Sandgame.broadcast(Sandgame.config.prefixed("player_disconnected",
+                    SandgameConfig.unparsed("player", playerName),
+                    SandgameConfig.unparsed("seconds", graceSeconds)));
+            Sidebarmanager.updatesidebar();
+            return;
+        }
+
+        Teammanager.removePlayerFromTeam(player);
+        int eff1 = Sandgame.effectiveTeamCount(1);
+        int eff2 = Sandgame.effectiveTeamCount(2);
+        int winner = SandgameRules.evaluateWinner(Sandgame.team_1_sand_count, Sandgame.team_2_sand_count, eff1, eff2);
         if (winner != 0) {
             end.endgame_with_winner(winner);
         } else {

@@ -51,6 +51,9 @@ public class Sandgame {
     public static final Map<UUID, Long> lastTowerHitByTeam = new HashMap<>();
     public static final Map<UUID, Integer> lastTowerTeamId = new HashMap<>();
 
+    public record ReconnectSession(int teamId, long deadlineMs, BukkitTask expireTask) {}
+    public static final Map<UUID, ReconnectSession> disconnectedPlayers = new HashMap<>();
+
     public static final StealProgressTracker stealTracker1 = new StealProgressTracker();
     public static final StealProgressTracker stealTracker2 = new StealProgressTracker();
 
@@ -206,6 +209,53 @@ public class Sandgame {
         }
     }
 
+    /**
+     * 仅向沙子游戏参与者发送消息，避免向大厅或其他小游戏玩家刷屏。
+     */
+    public static void broadcast(Component message) {
+        if (message == null) return;
+        for (Player player : getAllParticipants()) {
+            player.sendMessage(message);
+        }
+    }
+
+    /**
+     * 仅向当前正在对战的红/蓝队玩家发送消息。
+     */
+    public static void broadcastActive(Component message) {
+        if (message == null) return;
+        for (Player player : getSandgamePlayer()) {
+            player.sendMessage(message);
+        }
+    }
+
+    public static void clearReconnectSession(UUID uuid) {
+        ReconnectSession session = disconnectedPlayers.remove(uuid);
+        if (session != null && session.expireTask() != null) {
+            session.expireTask().cancel();
+        }
+    }
+
+    public static void clearAllReconnectSessions() {
+        for (ReconnectSession session : new ArrayList<>(disconnectedPlayers.values())) {
+            if (session != null && session.expireTask() != null) {
+                session.expireTask().cancel();
+            }
+        }
+        disconnectedPlayers.clear();
+    }
+
+    public static int effectiveTeamCount(int teamId) {
+        int online = Teammanager.getteamplayer(teamId == 1 ? Teammanager.sandgame_team_1 : Teammanager.sandgame_team_2).size();
+        int waitingReconnect = 0;
+        for (ReconnectSession session : disconnectedPlayers.values()) {
+            if (session.teamId() == teamId) {
+                waitingReconnect++;
+            }
+        }
+        return online + waitingReconnect;
+    }
+
     public static void cancelAllRespawnTasks() {
         for (BukkitTask task : new ArrayList<>(respawnTasks.values())) {
             if (task != null) {
@@ -331,6 +381,7 @@ public class Sandgame {
     public static void shutdown() {
         cancelStartCountdown();
         cancelAllRespawnTasks();
+        clearAllReconnectSessions();
         if (isstart) {
             end.endgame(false, true);
         } else {

@@ -9,17 +9,16 @@ commands:
     usage: /party [menu|list|join|leave|start|stop|check|save|reload]
   reload:
     description: 重载
-  bankgameprepare:
-    description: 准备
-  bankgamereload:
-    description: 重载
-  bankgameend:
-    description: 结束
+  bankgame:
+    description: 抢银行小游戏管理命令
+    usage: /bankgame [prepare|end|reload|config|help]
+    aliases: [bank]
+    permission: mlcgames.bankgame.admin
   zombieday:
     description: 僵尸末日
   sandgame:
     description: 沙子游戏
-    usage: /sandgame [join|leave|team|stats|shop|start|end|reload|status|setloc|tpto|give|clearold|help]
+    usage: /sandgame [join|leave|team|stats|shop|config|start|end|reload|status|setloc|tpto|give|clearold|help]
   mlc:
     description: Blue Archive style combat attribute tools
     permission: mlcgames.combat.admin
@@ -47,6 +46,9 @@ permissions:
     default: true
   mlcgames.sandgame.admin:
     description: 管理沙子游戏开局、结束、配置与点位
+    default: op
+  mlcgames.bankgame.admin:
+    description: 管理抢银行对局与游戏内配置菜单
     default: op
 depend:
   - FastAsyncWorldEdit

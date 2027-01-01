@@ -54,6 +54,21 @@ public class StealTimer extends BukkitRunnable {
         checkSteal(2, 1, Sandgame.stealTracker2);
     }
 
+    /**
+     * 受击打断偷沙：若该玩家正在偷任一队伍的沙子，立即清空其进度并提示。
+     */
+    public static void interruptThief(Player victim) {
+        if (victim == null || !Sandgame.config.stealInterruptOnDamage) return;
+        boolean interrupted = Sandgame.stealTracker1.interrupt(victim.getUniqueId())
+                || Sandgame.stealTracker2.interrupt(victim.getUniqueId());
+        if (interrupted) {
+            victim.sendMessage(Sandgame.config.prefixed("steal_interrupted"));
+            victim.sendActionBar(miniMessage.deserialize("<red><b>✖ 偷沙已被打断！</b>"));
+            victim.playSound(victim.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.55f, 1.4f);
+            Sidebarmanager.updatesidebar();
+        }
+    }
+
     private void checkDeliver(int teamId) {
         Location baseLoc = Sandgame.getTeamSandLocation(teamId);
         if (baseLoc == null || baseLoc.getWorld() == null) return;
@@ -77,7 +92,7 @@ public class StealTimer extends BukkitRunnable {
             baseLoc.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, baseLoc.clone().add(0, 1.0, 0), 18, 0.4, 0.4, 0.4, 0.05);
 
             String msgKey = teamId == 1 ? "team_1_sand_bring" : "team_2_sand_bring";
-            instance.getServer().broadcast(Sandgame.config.prefixed(msgKey,
+            Sandgame.broadcast(Sandgame.config.prefixed(msgKey,
                     SandgameConfig.unparsed("player", player.getName()),
                     SandgameConfig.unparsed("amount", delivered),
                     SandgameConfig.unparsed("count", Sandgame.getTeamSandCount(teamId))));
@@ -96,25 +111,26 @@ public class StealTimer extends BukkitRunnable {
         }
         double radius = Sandgame.config.sandBaseRadius;
 
-        // 选择当前站在沙库内最合适的敌方存活玩家（优先延续当前正在偷沙的玩家）
+        // 选择当前站在沙库内最合适的敌方存活玩家，并统计同队协同人数加速偷沙
         Player candidate = null;
+        int thiefCount = 0;
         for (Player player : baseLoc.getNearbyPlayers(radius)) {
             if (Sandgame.getTeamId(player) != thiefTeamId || player.getGameMode() != GameMode.ADVENTURE) {
                 continue;
             }
+            thiefCount++;
             if (player.getUniqueId().equals(tracker.getActiveThief())) {
                 candidate = player;
-                break;
-            }
-            if (candidate == null) {
+            } else if (candidate == null) {
                 candidate = player;
             }
         }
 
+        int effectiveStep = SandgameRules.effectiveStealStep(stepTicks, thiefCount, Sandgame.config.stealCoopMultiplier);
         long now = System.currentTimeMillis();
         StealProgressTracker.StealTickResult res = tracker.tick(
                 candidate == null ? null : candidate.getUniqueId(),
-                stepTicks,
+                effectiveStep,
                 Sandgame.config.stealTicks,
                 now,
                 Sandgame.config.stealAlertCooldownMs
@@ -158,7 +174,7 @@ public class StealTimer extends BukkitRunnable {
             baseLoc.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, baseLoc.clone().add(0, 1.0, 0), 20, 0.4, 0.5, 0.4, 0.05);
 
             String msgKey = targetTeamId == 1 ? "team_1_sand_steal" : "team_2_sand_steal";
-            instance.getServer().broadcast(Sandgame.config.prefixed(msgKey,
+            Sandgame.broadcast(Sandgame.config.prefixed(msgKey,
                     SandgameConfig.unparsed("player", candidate.getName()),
                     SandgameConfig.unparsed("count", Sandgame.getTeamSandCount(targetTeamId))));
 
@@ -173,8 +189,9 @@ public class StealTimer extends BukkitRunnable {
         } else {
             int percent = Math.round(res.progress() * 100f);
             String bar = SandgameRules.formatProgressBar(res.progress(), 10);
+            String coopTag = thiefCount > 1 ? " <aqua>×" + thiefCount + "协同加速" : "";
             candidate.sendActionBar(miniMessage.deserialize(
-                    "<gold>偷沙中 <yellow>[" + bar + "] <white><b>" + percent + "%"
+                    "<gold>偷沙中 <yellow>[" + bar + "] <white><b>" + percent + "%" + coopTag
             ));
             candidate.playSound(candidate.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.55f, 0.7f + res.progress() * 1.1f);
             baseLoc.getWorld().spawnParticle(Particle.CRIT, baseLoc.clone().add(0, 0.9, 0), 4, 0.3, 0.3, 0.3, 0.02);

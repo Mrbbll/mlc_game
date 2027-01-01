@@ -8,7 +8,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static com.mlc.mlcgames.Mlcgames.miniMessage;
 
@@ -54,6 +54,14 @@ public class Lottery {
         ItemStack howitzer = Item.howitzer.clone();
         howitzer.setAmount(8);
         lotterymap.put(howitzer,4);
+        lotterymap.put(Item.campfire_trap.clone(), 4);
+        lotterymap.put(Item.cobweb_trap.clone(), 4);
+        lotterymap.put(Item.landmine.clone(), 3);
+        lotterymap.put(Item.molotov.clone(), 3);
+        ItemStack wallStack = Item.stone_barricade.clone();
+        wallStack.setAmount(4);
+        lotterymap.put(wallStack, 4);
+        lotterymap.put(Item.turret.clone(), 1);
 
         for (Integer value : lotterymap.values()) {
             total += value;
@@ -61,8 +69,7 @@ public class Lottery {
     }
 
     public static ItemStack getRandomItem() {
-        Random random = new Random();
-        int randomInt = random.nextInt(total);
+        int randomInt = ThreadLocalRandom.current().nextInt(total);
         int current = 0;
         for (ItemStack itemStack : lotterymap.keySet()) {
             current += lotterymap.get(itemStack);

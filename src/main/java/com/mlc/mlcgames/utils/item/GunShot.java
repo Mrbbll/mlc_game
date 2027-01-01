@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static com.mlc.mlcgames.Mlcgames.instance;
 import static com.mlc.mlcgames.Mlcgames.server;
@@ -76,7 +76,7 @@ public class GunShot {
         world.playSound(eye, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 3,0.5f);
         if (result != null && result.getHitEntity() instanceof LivingEntity hitentity) {
 //            server.broadcast(Component.text("hit"));
-            hurtevet(hitentity,damage,player);
+            hurtEntity(hitentity,damage,player);
         }
     }
     //火箭筒射击
@@ -106,7 +106,7 @@ public class GunShot {
         world.spawnParticle(Particle.LAVA,eye,3,0.2,0.2,0.2,0);
         world.playSound(eye, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 3,0.5f);
         Vector baseDirection = eye.getDirection().normalize();
-        Random random = new Random();
+        ThreadLocalRandom random = ThreadLocalRandom.current();
 
         // 用 Map 统计每个实体被命中的次数
         Map<LivingEntity, Integer> hitCounts = new HashMap<>();
@@ -149,7 +149,7 @@ public class GunShot {
         }
     }
     //这是水平的
-    public static Vector getScatteredDirectionHorizontal(Vector base, double spreadAngleDegrees, Random random) {
+    public static Vector getScatteredDirectionHorizontal(Vector base, double spreadAngleDegrees, java.util.random.RandomGenerator random) {
         if (spreadAngleDegrees <= 0) {
             return base.clone();
         }
@@ -162,7 +162,7 @@ public class GunShot {
 
 
     //这个是圆锥的
-    public static Vector getScatteredDirection(Vector base, double spreadAngleDegrees, Random random) {
+    public static Vector getScatteredDirection(Vector base, double spreadAngleDegrees, java.util.random.RandomGenerator random) {
         if (spreadAngleDegrees <= 0) {
             return base.clone();
         }
@@ -196,7 +196,7 @@ public class GunShot {
 
 
     //枪射击伤害事件
-    public static void hurtevet(LivingEntity hitEntity , int dammage,Player player) {
+    public static void hurtEntity(LivingEntity hitEntity , int dammage,Player player) {
         DamageSource source = DamageSource.builder(DamageType.ARROW) // 伤害类型
                 .withDirectEntity(player)                                 // 直接来源
                 .withDamageLocation(player.getLocation())                 // 伤害位置

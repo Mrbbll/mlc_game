@@ -1,13 +1,19 @@
 package com.mlc.mlcgames.zombieday.commands;
 
+import com.mlc.mlcgames.Teammanager;
 import com.mlc.mlcgames.zombieday.Difficulty;
 import com.mlc.mlcgames.zombieday.Zombiedaygame;
+import com.mlc.mlcgames.zombieday.editor.ZombiedayEditorGui;
+import com.mlc.mlcgames.zombieday.editor.ZombiedayEditorWand;
+import com.mlc.mlcgames.zombieday.editor.ZombiedayEditorWand.PointTarget;
 import com.mlc.mlcgames.zombieday.gamephase.End;
 import com.mlc.mlcgames.zombieday.gamephase.Init;
 import com.mlc.mlcgames.zombieday.gamephase.Start;
 import com.mlc.mlcgames.zombieday.inv.PotionInv;
-import com.mlc.mlcgames.zombieday.zombie.Spwaner;
+import com.mlc.mlcgames.zombieday.inv.TacticalInv;
+import com.mlc.mlcgames.zombieday.zombie.Spawner;
 import com.mlc.mlcgames.zombieday.zombie.Zombietype;
+import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -73,11 +79,35 @@ public class Zombieday implements TabExecutor {
                     return false;
                 }
                 Zombietype type = Zombietype.values()[typeIdx];
-                Spwaner.spawnzombie(player.getLocation(),1,5,20,1, type);
+                Spawner.spawnzombie(player.getLocation(),1,5,20,1, type);
                 break;
             case "start":
+                if (sender instanceof Player starter && Teammanager.getteamplayer(Teammanager.zombieday_team).isEmpty()) {
+                    Teammanager.addPlayerToTeam(Teammanager.zombieday_team, starter);
+                    starter.sendMessage("队伍为空，已自动将你加入 zombieday_team");
+                }
                 Start.start();
-                sender.sendMessage("开始游戏");
+                if (Zombiedaygame.isstart) {
+                    sender.sendMessage("开始游戏");
+                } else {
+                    sender.sendMessage("开始失败：zombieday_team 中没有在线玩家，或出生点配置无效");
+                }
+                break;
+            case "join":
+                if(!(sender instanceof Player joinPlayer)){
+                    sender.sendMessage("只有玩家可以使用该命令");
+                    return false;
+                }
+                Teammanager.addPlayerToTeam(Teammanager.zombieday_team, joinPlayer);
+                joinPlayer.sendMessage("已加入僵尸末日队伍");
+                break;
+            case "leave":
+                if(!(sender instanceof Player leavePlayer)){
+                    sender.sendMessage("只有玩家可以使用该命令");
+                    return false;
+                }
+                Teammanager.removePlayerFromTeam(leavePlayer);
+                leavePlayer.sendMessage("已退出僵尸末日队伍");
                 break;
             case "give":
                 if(!(sender instanceof Player player1)){
@@ -104,6 +134,49 @@ public class Zombieday implements TabExecutor {
                 }
                 PotionInv.open(menuPlayer);
                 break;
+            case "tactical":
+                if(!(sender instanceof Player tacticalPlayer)){
+                    sender.sendMessage("只有玩家可以使用该命令");
+                    return false;
+                }
+                TacticalInv.open(tacticalPlayer);
+                break;
+            case "config":
+            case "editor":
+                if(!(sender instanceof Player editorPlayer)){
+                    sender.sendMessage("只有玩家可以使用该命令");
+                    return false;
+                }
+                ZombiedayEditorGui.open(editorPlayer);
+                break;
+            case "wand":
+                if(!(sender instanceof Player wandPlayer)){
+                    sender.sendMessage("只有玩家可以使用该命令");
+                    return false;
+                }
+                wandPlayer.getInventory().addItem(ZombiedayEditorWand.createWand());
+                wandPlayer.sendMessage("已发放僵尸末日选点魔杖（Shift+左键可直接写入当前绑定目标）");
+                break;
+            case "set":
+                if(!(sender instanceof Player setPlayer)){
+                    sender.sendMessage("只有玩家可以使用该命令");
+                    return false;
+                }
+                if(args.length < 2){
+                    setPlayer.sendMessage("用法: /zombieday set <lobby|prepare|respawn|zombie1|zombie2|area1|area2|area3|area4|addsky>");
+                    return false;
+                }
+                PointTarget target = PointTarget.fromKey(args[1]);
+                if(target == null){
+                    setPlayer.sendMessage("未知点位: " + args[1]);
+                    return false;
+                }
+                Location pos1 = ZombiedayEditorWand.getPos1(setPlayer);
+                Location useLoc = (args.length >= 3 && "wand".equalsIgnoreCase(args[2]) && pos1 != null)
+                        ? pos1.clone().add(0, 1, 0)
+                        : setPlayer.getLocation();
+                ZombiedayEditorGui.applyPoint(setPlayer, target, useLoc);
+                break;
             default:
                 sender.sendMessage("请输入正确的命令参数");
                 break;
@@ -123,7 +196,15 @@ public class Zombieday implements TabExecutor {
 
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String @NotNull [] args) {
-
-        return List.of("end","reload","join","start","give","difficulty","spawn","menu");
+        if (args.length == 1) {
+            return List.of("config","editor","wand","set","join","leave","end","reload","start","give","difficulty","spawn","menu","tactical");
+        }
+        if (args.length == 2 && "set".equalsIgnoreCase(args[0])) {
+            return List.of("lobby","prepare","respawn","zombie1","zombie2","area1","area2","area3","area4","addsky");
+        }
+        if (args.length == 3 && "set".equalsIgnoreCase(args[0])) {
+            return List.of("wand");
+        }
+        return List.of();
     }
 }

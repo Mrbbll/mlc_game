@@ -27,11 +27,13 @@ public class Timer extends BukkitRunnable {
             return;
         }
 
-        // 先检查是否有一方全员离开
+        // 先检查是否有一方全员离队（计入断线重连宽限中的玩家，避免网络波动 1s 内误判负）
         int online1 = Teammanager.getteamplayer(Teammanager.sandgame_team_1).size();
         int online2 = Teammanager.getteamplayer(Teammanager.sandgame_team_2).size();
-        int winnerByQuit = SandgameRules.evaluateWinner(Sandgame.team_1_sand_count, Sandgame.team_2_sand_count, online1, online2);
-        if (winnerByQuit != 0 && (online1 <= 0 || online2 <= 0)) {
+        int effective1 = Sandgame.effectiveTeamCount(1);
+        int effective2 = Sandgame.effectiveTeamCount(2);
+        int winnerByQuit = SandgameRules.evaluateWinner(Sandgame.team_1_sand_count, Sandgame.team_2_sand_count, effective1, effective2);
+        if (winnerByQuit != 0 && (effective1 <= 0 || effective2 <= 0)) {
             end.endgame_with_winner(winnerByQuit);
             this.cancel();
             return;
@@ -94,8 +96,8 @@ public class Timer extends BukkitRunnable {
             int winner = SandgameRules.evaluateWinner(
                     Sandgame.team_1_sand_count,
                     Sandgame.team_2_sand_count,
-                    online1,
-                    online2
+                    effective1,
+                    effective2
             );
             if (winner != 0) {
                 end.endgame_with_winner(winner);
@@ -117,7 +119,7 @@ public class Timer extends BukkitRunnable {
         int threshold = Sandgame.config.lowSandThreshold;
         if (Sandgame.team_1_sand_count <= threshold && !Sandgame.lowSandAlertedTeam1) {
             Sandgame.lowSandAlertedTeam1 = true;
-            instance.getServer().broadcast(Sandgame.config.prefixed("low_sand_alert",
+            Sandgame.broadcast(Sandgame.config.prefixed("low_sand_alert",
                     SandgameConfig.unparsed("count", Sandgame.team_1_sand_count),
                     net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.parsed("team", "<red><b>红队</b>")));
             playAlertSound();
@@ -127,7 +129,7 @@ public class Timer extends BukkitRunnable {
 
         if (Sandgame.team_2_sand_count <= threshold && !Sandgame.lowSandAlertedTeam2) {
             Sandgame.lowSandAlertedTeam2 = true;
-            instance.getServer().broadcast(Sandgame.config.prefixed("low_sand_alert",
+            Sandgame.broadcast(Sandgame.config.prefixed("low_sand_alert",
                     SandgameConfig.unparsed("count", Sandgame.team_2_sand_count),
                     net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.parsed("team", "<blue><b>蓝队</b>")));
             playAlertSound();

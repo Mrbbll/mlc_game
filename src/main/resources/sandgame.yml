@@ -13,8 +13,8 @@ settings:
   # 开局时自动将准备区玩家均衡分配到两队
   auto_balance_on_start: true
 
-  # 经济与奖励
-  income_per_second: 5
+  # 经济与奖励（已做平衡调优）
+  income_per_second: 3
   emerald_value: 50
   kill_reward: 100
   deliver_reward_per_sand: 30
@@ -31,12 +31,18 @@ settings:
   item_spawn_check_radius: 2.0
   # 偷沙警报发送冷却（毫秒，防止重复刷屏）
   steal_alert_cooldown_ms: 4000
+  # 受到敌方攻击时是否打断/重置偷沙进度
+  steal_interrupt_on_damage: true
+  # 多人协同偷沙加速倍率（每多 1 名同队队友提升的倍率，上限 2.5x）
+  steal_coop_multiplier: 1.5
   # 沙子低于等于该数量时触发危机提醒
   low_sand_threshold: 3
 
-  # 战斗与复活
+  # 战斗、复活与重连
   respawn_seconds: 5
   respawn_protection_seconds: 2
+  # 掉线重连宽限期（秒，0 表示掉线立即离队判负）
+  reconnect_grace_seconds: 20
   drop_sand_on_death: true
   keep_base_items_on_death: true
   invis_break_on_attack: true
@@ -47,8 +53,12 @@ settings:
   # 商店与设备
   allow_shop_command_in_game: false
   max_devices_per_team: 6
-  coin_gen_interval: 3
-  coin_gen_fast_interval: 1
+  # 每队最多放置的沙子生成器数量（防止滚雪球）
+  max_sand_gen_per_team: 1
+  # 出生点/沙库/刷沙点/道具点周围禁止放置设备的半径（格）
+  device_no_place_radius: 3.5
+  coin_gen_interval: 6
+  coin_gen_fast_interval: 3
   sand_gen_interval: 30
   tower_range: 5.0
   tower_interval: 2
@@ -62,7 +72,7 @@ settings:
   dropper_opens_team_menu: true
 
 prices:
-  sand: 1000
+  sand: 1200
   stonesword: 300
   ironsword: 600
   diamondsword: 1100
@@ -82,13 +92,13 @@ prices:
   jumppotion: 300
   regenpotion: 300
   endpeal: 1000
-  coingen: 300
-  coingenfast: 300
+  coingen: 400
+  coingenfast: 400
   bomb: 300
   tower: 300
   towerdmg: 300
   towerarmor: 100
-  sandgen: 2000
+  sandgen: 2500
 
 messages:
   prefix: "<dark_gray>[<#e6c35c>沙子游戏<dark_gray>] <reset>"
@@ -121,6 +131,14 @@ messages:
   team_2_sand_steal: "<red><b><player></b> <gray>偷走了 <blue>蓝队 <gray>的 1 个沙子！（蓝队剩余 <blue><b><count></b><gray>）"
   steal_alert_team_1: "<red><b>[警报]</b> <yellow>敌方正在偷取红队沙子！快回防！"
   steal_alert_team_2: "<red><b>[警报]</b> <yellow>敌方正在偷取蓝队沙子！快回防！"
+  steal_interrupted: "<red><b>你的偷沙进度已被敌方攻击打断！</b>"
+  player_disconnected: "<yellow><b><player></b> <gray>已断线，可在 <white><seconds> <gray>秒内重连返回对局。"
+  player_reconnected: "<green><b><player></b> <gray>已重连并回到对局！"
+  player_forfeit_disconnect: "<red><b><player></b> <gray>重连超时，已自动离队。"
+  device_forbidden_zone: "<red>出生点/沙库/资源刷新点周围 <yellow><radius> <red>格内禁止放置设备！"
+  sand_gen_limit: "<red>每队最多只能放置 <yellow><count> <red>台沙子生成器！"
+  end_rank_header: "<gold><b>=== 本场综合贡献榜 ==="
+  end_rank_line: "<gray>#<rank> <white><player> <dark_gray>| <gray>击杀 <white><kills> <gray>交沙 <yellow><delivered> <gray>偷沙 <gold><stolen> <gray>死亡 <dark_gray><deaths>"
 
   kill_broadcast: "<killer> <gray>击败了 <victim><gray>！（+<reward> 金币）"
   kill_by_tower: "<victim> <gray>被 <team><gray>的防御塔击倒了！"

@@ -148,5 +148,27 @@ class SandgameCoreTest {
         assertEquals(bob, stats.getMvp());
         assertEquals(alice, stats.getTopKiller());
         assertEquals("Bob", stats.getName(bob));
+        assertEquals(List.of(bob, alice), stats.getTopByScore(3));
+    }
+
+    @Test
+    void coopStealInterruptAndForbiddenZoneWork() {
+        assertEquals(5, SandgameRules.effectiveStealStep(5, 1, 1.5));
+        assertEquals(8, SandgameRules.effectiveStealStep(5, 2, 1.5));
+        assertEquals(13, SandgameRules.effectiveStealStep(5, 10, 1.5)); // capped at 2.5x
+
+        assertTrue(SandgameRules.isInForbiddenZone(3.5, 3.5));
+        assertFalse(SandgameRules.isInForbiddenZone(3.6, 3.5));
+        assertFalse(SandgameRules.isInForbiddenZone(0.0, 0.0));
+
+        StealProgressTracker tracker = new StealProgressTracker();
+        UUID thief = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        tracker.tick(thief, 20, 60, 1000L, 4000L);
+        assertFalse(tracker.interrupt(other));
+        assertEquals(20, tracker.getElapsedTicks());
+        assertTrue(tracker.interrupt(thief));
+        assertEquals(0, tracker.getElapsedTicks());
+        assertFalse(tracker.isStealing());
     }
 }

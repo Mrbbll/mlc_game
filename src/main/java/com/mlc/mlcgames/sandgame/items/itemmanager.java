@@ -43,6 +43,7 @@ public class itemmanager {
 
     public static NamespacedKey BASE_ITEM_KEY;
     public static NamespacedKey ITEM_SPAWN_TAG_KEY;
+    public static NamespacedKey TEAM_SELECTOR_KEY;
 
     public static ItemStack sand;
     public static ItemStack baseitem_sword;
@@ -94,6 +95,7 @@ public class itemmanager {
     public static void init() {
         BASE_ITEM_KEY = new NamespacedKey(instance, "sandgame_base_item");
         ITEM_SPAWN_TAG_KEY = new NamespacedKey(instance, "sandgame_spawned_item");
+        TEAM_SELECTOR_KEY = new NamespacedKey(instance, "sandgame_team_selector");
         canspawnitems.clear();
 
         sand = createSand(1);
@@ -255,6 +257,48 @@ public class itemmanager {
         return item.getItemMeta().getPersistentDataContainer().has(BASE_ITEM_KEY, PersistentDataType.BYTE);
     }
 
+    public static ItemStack createTeamSelectorItem() {
+        ItemStack compass = new ItemStack(Material.COMPASS);
+        compass.editMeta(meta -> {
+            meta.displayName(miniMessage.deserialize("<!i><b><#e6c35c>队伍选择指南针"));
+            meta.lore(List.of(
+                    miniMessage.deserialize("<!i><gray>右键打开队伍选择菜单"),
+                    miniMessage.deserialize("<!i><dark_gray>准备区快捷道具（不可丢弃）")
+            ));
+            if (TEAM_SELECTOR_KEY != null) {
+                meta.getPersistentDataContainer().set(TEAM_SELECTOR_KEY, PersistentDataType.BYTE, (byte) 1);
+            }
+        });
+        return compass;
+    }
+
+    public static boolean isTeamSelectorItem(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta() || TEAM_SELECTOR_KEY == null) {
+            return false;
+        }
+        return item.getItemMeta().getPersistentDataContainer().has(TEAM_SELECTOR_KEY, PersistentDataType.BYTE);
+    }
+
+    public static void giveTeamSelector(Player player) {
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (isTeamSelectorItem(item)) return;
+        }
+        if (player.getInventory().getItem(4) == null || player.getInventory().getItem(4).getType().isAir()) {
+            player.getInventory().setItem(4, createTeamSelectorItem());
+        } else {
+            player.getInventory().addItem(createTeamSelectorItem());
+        }
+    }
+
+    public static void removeTeamSelector(Player player) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            if (isTeamSelectorItem(inv.getItem(i))) {
+                inv.setItem(i, null);
+            }
+        }
+    }
+
     public static void giveBaseItems(Player player) {
         ensureTeamHelmet(player);
         player.getInventory().setItem(0, baseitem_sword.clone());
@@ -345,7 +389,7 @@ public class itemmanager {
         for (Player p : Sandgame.getSandgamePlayer()) {
             p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.2f);
         }
-        instance.getServer().broadcast(Sandgame.sand_spawn_msg);
+        Sandgame.broadcast(Sandgame.sand_spawn_msg);
     }
 
     public static void spawnitem(Location loc) {
@@ -386,7 +430,7 @@ public class itemmanager {
         for (Player p : Sandgame.getSandgamePlayer()) {
             p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.55f, 1.35f);
         }
-        instance.getServer().broadcast(Sandgame.config.prefixed("item_spawn",
+        Sandgame.broadcast(Sandgame.config.prefixed("item_spawn",
                 SandgameConfig.unparsed("point", pointLabel),
                 SandgameConfig.unparsed("item", plainName)));
         return true;

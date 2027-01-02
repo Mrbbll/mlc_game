@@ -46,8 +46,10 @@ public class Endgame {
         }
         bankgame.downedPlayers.clear();
         bankgame.laydownSessions.clear();
+        bankgame.carryingPlayers.clear();
+        bankgame.carryStartTimeMs.clear();
 
-        // 取消全部 6 个定时任务，避免任务泄漏
+        // 取消全部 7 个定时任务，避免任务泄漏
         if (bankgame.breaklockevent != null) {
             bankgame.breaklockevent.cancel();
             bankgame.breaklockevent = null;
@@ -67,6 +69,10 @@ public class Endgame {
         if (bankgame.bringgoldoutevent != null) {
             bankgame.bringgoldoutevent.cancel();
             bankgame.bringgoldoutevent = null;
+        }
+        if (bankgame.downedAggroClearEvent != null) {
+            bankgame.downedAggroClearEvent.cancel();
+            bankgame.downedAggroClearEvent = null;
         }
         if (gameendcountdown != null) {
             gameendcountdown.cancel();
@@ -101,6 +107,7 @@ public class Endgame {
             }
             Gamesidebar.showsidebar(player);
             player.setGameMode(GameMode.ADVENTURE);
+            player.setPose(org.bukkit.entity.Pose.STANDING, false);
             player.getInventory().clear();
             player.updateInventory();
             player.clearActivePotionEffects();

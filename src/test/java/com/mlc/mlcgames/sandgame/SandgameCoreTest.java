@@ -181,5 +181,7 @@ class SandgameCoreTest {
         assertEquals(450, SandgameRules.calculateScaledPrice(300, 1, 50.0));
         // stepPercent = 0 关闭涨价
         assertEquals(400, SandgameRules.calculateScaledPrice(400, 5, 0.0));
+        // 批量递增总价防 Shift 绕过涨价：1200 + 1800 + 2400 + 3000 = 8400
+        assertEquals(8400, SandgameRules.calculateBulkScaledPrice(1200, 0, 4, 50.0));
     }
 }

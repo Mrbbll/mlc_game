@@ -326,8 +326,7 @@ public class Sand_Game_Listener implements Listener {
 
         int teamId = Sandgame.getTeamId(player);
         int qty = (event.isShiftClick() && entry.allowBulkBuy()) ? 4 : 1;
-        int unitPrice = Sandgame.effectivePrice(teamId, entry);
-        int totalPrice = unitPrice * qty;
+        int totalPrice = Sandgame.effectiveBulkPrice(teamId, entry, qty);
         int balance = Sandgame.stats.getMoney(player.getUniqueId());
 
         if (!SandgameRules.canAfford(balance, totalPrice)) {

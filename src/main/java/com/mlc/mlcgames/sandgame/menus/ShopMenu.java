@@ -131,7 +131,8 @@ public class ShopMenu {
             if (affordable) {
                 lore.add(miniMessage.deserialize("<!i><green><b>▶ 点击购买</b>"));
                 if (entry.allowBulkBuy()) {
-                    lore.add(miniMessage.deserialize("<!i><dark_gray>Shift+点击购买 4 份（" + (price * 4) + " 金币）"));
+                    int bulkTotal = Sandgame.effectiveBulkPrice(teamId, entry, 4);
+                    lore.add(miniMessage.deserialize("<!i><dark_gray>Shift+点击购买 4 份（" + bulkTotal + " 金币）"));
                 }
             } else {
                 lore.add(miniMessage.deserialize("<!i><red><b>✘ 金币不足</b> <gray>（还差 " + missing + "）"));

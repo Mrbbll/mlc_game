@@ -188,5 +188,17 @@ public final class SandgameRules {
         return (int) Math.max(basePrice, Math.round(basePrice * multiplier));
     }
 
+    /**
+     * 计算建筑/金沙批量递增总价：逐个累加 calculateScaledPrice，防止 Shift 批量购买绕过涨价。
+     */
+    public static int calculateBulkScaledPrice(int basePrice, int alreadyBought, int qty, double stepPercent) {
+        if (qty <= 0 || basePrice <= 0) return 0;
+        int total = 0;
+        for (int i = 0; i < qty; i++) {
+            total += calculateScaledPrice(basePrice, alreadyBought + i, stepPercent);
+        }
+        return total;
+    }
+
     public record TeamAssignment(UUID playerId, int teamId) {}
 }

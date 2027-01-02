@@ -249,6 +249,7 @@ public final class SandGameConfigGui {
         inv.setItem(36, item(Material.GOLD_BLOCK, "<gold><b>建筑递增涨价</b>", List.of(
                 String.format(Locale.ROOT, "<gray>每次涨价幅度: <yellow>+%.0f%% <dark_gray>(0%%=关闭)", c.devicePriceStepPercent),
                 "<gray>包含升级插件: " + onOff(c.devicePriceIncludeUpgrades),
+                "<dark_gray>作用于金沙与金币/沙子生成器（防御塔保持固定价）",
                 "<dark_gray>按本队本局购买次数累计计算",
                 "", "<green>[左键 -10%]  [右键 +10%]", "<yellow>[Shift+左 切换包含插件]  [Shift+右 重置50%]"
         )));

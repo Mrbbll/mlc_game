@@ -51,6 +51,8 @@ public class Startgame {
         bankgame.ispowerbreak = false;
         bankgame.downedPlayers.clear();
         bankgame.laydownSessions.clear();
+        bankgame.carryingPlayers.clear();
+        bankgame.carryStartTimeMs.clear();
         BankMimicManager.getInstance().resetAll();
         bankgame.resetRoundTimers();
         clearTrackedBarrels();
@@ -159,6 +161,8 @@ public class Startgame {
             bankgame.leavelocevent();
             // 贼效果
             bankgame.ThiefEffectgive();
+            // 倒地玩家残留仇恨定时兜底清理（仅在开局注册）
+            bankgame.startDownedAggroClearTask();
         }
 
         // 恢复照明

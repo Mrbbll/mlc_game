@@ -116,6 +116,19 @@ public final class Mlcgames extends JavaPlugin {
         } catch (RuntimeException e) {
             getLogger().log(java.util.logging.Level.SEVERE, "僵尸末日卸载清理失败", e);
         }
+        try {
+            if (bankgame.isStart || bankgame.gameprepared) {
+                com.mlc.mlcgames.bank.utils.end.Endgame.endgame();
+            }
+            for (org.bukkit.entity.Player p : getServer().getOnlinePlayers()) {
+                com.mlc.mlcgames.bank.utils.Setplayerlaydown.removeNoJump(p);
+                p.setGravity(true);
+                p.setCollidable(true);
+                p.setPose(org.bukkit.entity.Pose.STANDING, false);
+            }
+        } catch (RuntimeException e) {
+            getLogger().log(java.util.logging.Level.SEVERE, "抢银行卸载清理失败", e);
+        }
         PacketEvents.getAPI().terminate();
         getLogger().info("\n\nmlcgame插件卸载成功\n\n");
     }

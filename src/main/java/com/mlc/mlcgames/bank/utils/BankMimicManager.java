@@ -20,6 +20,7 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEn
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityRotation;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityTeleport;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSpawnEntity;
+import com.mlc.mlcgames.bank.listener.Bankgamelistener;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -170,7 +171,11 @@ public final class BankMimicManager extends PacketListenerAbstract {
             if (!world.equals(session.blockLocation.getWorld())) {
                 continue;
             }
-            BoundingBox box = BoundingBox.of(session.blockLocation.getBlock());
+            double bx = session.blockLocation.getBlockX();
+            double by = session.blockLocation.getBlockY();
+            double bz = session.blockLocation.getBlockZ();
+            // 显式构建 1x1x1 完整方块包围盒，避免空气方块 BoundingBox.of(block) 异常
+            BoundingBox box = new BoundingBox(bx, by, bz, bx + 1.0, by + 1.0, bz + 1.0);
             RayTraceResult hit = box.rayTrace(origin, direction, maxAllowedDist);
             if (hit != null) {
                 double dist = hit.getHitPosition().distance(origin);
@@ -258,6 +263,11 @@ public final class BankMimicManager extends PacketListenerAbstract {
         World world = loc.getWorld();
         if (world == null) {
             return;
+        }
+
+        // 进入伪装前先放下正在搬运的倒地玩家（放在冷却/绑定检查之后，避免误放）
+        if (bankgame.isCarrying(player)) {
+            Bankgamelistener.releaseCarriedPlayer(player, true, "进入伪装，已放下 ");
         }
 
         int bx = loc.getBlockX();

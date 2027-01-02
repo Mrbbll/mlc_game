@@ -254,19 +254,23 @@ public class Sandgame {
     public static boolean isEscalatingItem(String itemId) {
         if (itemId == null) return false;
         return switch (itemId) {
-            case "coingen", "tower", "sandgen" -> true;
+            case "sand", "coingen", "sandgen" -> true;
             case "coingenfast", "towerdmg", "towerarmor" -> config.devicePriceIncludeUpgrades;
             default -> false;
         };
     }
 
     public static int effectivePrice(int teamId, com.mlc.mlcgames.sandgame.items.shopmenuitem.ShopEntry entry) {
+        return effectiveBulkPrice(teamId, entry, 1);
+    }
+
+    public static int effectiveBulkPrice(int teamId, com.mlc.mlcgames.sandgame.items.shopmenuitem.ShopEntry entry, int qty) {
         int base = entry.price();
         if (!isEscalatingItem(entry.id()) || config.devicePriceStepPercent <= 0.0) {
-            return base;
+            return base * Math.max(1, qty);
         }
         int bought = getTeamPurchaseCount(teamId, entry.id());
-        return com.mlc.mlcgames.sandgame.core.SandgameRules.calculateScaledPrice(base, bought, config.devicePriceStepPercent);
+        return com.mlc.mlcgames.sandgame.core.SandgameRules.calculateBulkScaledPrice(base, bought, qty, config.devicePriceStepPercent);
     }
 
     public static void clearReconnectSession(UUID uuid) {

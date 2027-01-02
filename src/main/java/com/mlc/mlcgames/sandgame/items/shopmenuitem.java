@@ -276,7 +276,7 @@ public class shopmenuitem {
         register("tower", 39, Category.DEVICE, tower, "防御塔", 300, false);
         register("towerdmg", 40, Category.DEVICE, towerdmg, "攻击加强插件", 300, false);
         register("towerarmor", 41, Category.DEVICE, towerarmor, "护甲加强插件", 100, false);
-        register("bomb", 42, Category.DEVICE, bomb, "拆迁炸弹", 300, true);
+        register("bomb", 42, Category.DEVICE, bomb, "拆迁炸弹", 150, true);
         register("cobweb", 43, Category.DEVICE, cobweb, "战术蜘蛛网 x3", 150, true);
 
         // 底行核心物资（48 = 金沙，49 = 关闭商店，50 = 沙子生成器）

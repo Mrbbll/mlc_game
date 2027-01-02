@@ -9,9 +9,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.World;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Shulker;
+import org.bukkit.entity.Wolf;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -72,6 +75,9 @@ public class Bankgame {
     public Map<Player, Jobs> playerJobs = new HashMap<>();
     public final Set<UUID> downedPlayers = new HashSet<>();
     public final Map<UUID, Setplayerlaydown> laydownSessions = new HashMap<>();
+    // 举起倒地玩家（警察/小偷均可搬运队友或敌方）：carrierUuid -> carriedDownedUuid
+    public final Map<UUID, UUID> carryingPlayers = new HashMap<>();
+    public final Map<UUID, Long> carryStartTimeMs = new HashMap<>();
     public final Set<String> lootedBarrels = new HashSet<>();
     public final Set<Location> openedBarrelLocations = new HashSet<>();
 
@@ -81,6 +87,7 @@ public class Bankgame {
     public BukkitTask lightfixevent;
     public BukkitTask effectgiveevent;
     public BukkitTask bringgoldoutevent;
+    public BukkitTask downedAggroClearEvent;
 
     // 可配置基础参数
     public int tvtgametimeConfig = 400;
@@ -115,6 +122,18 @@ public class Bankgame {
             return false;
         }
         return downedPlayers.contains(player.getUniqueId()) || player.hasPotionEffect(PotionEffectType.LUCK);
+    }
+
+    public boolean isCarrying(Player player) {
+        return player != null && carryingPlayers.containsKey(player.getUniqueId());
+    }
+
+    public boolean isBeingCarried(Player player) {
+        if (player == null) {
+            return false;
+        }
+        Setplayerlaydown session = laydownSessions.get(player.getUniqueId());
+        return session != null && session.getCarrierUuid() != null;
     }
 
     public void resetRoundTimers() {
@@ -559,5 +578,43 @@ public class Bankgame {
                 }
             }
         }.runTaskTimer(instance, 0, 10);
+    }
+
+    /**
+     * 定时兜底清除针对倒地玩家的残留仇恨（仅在游戏启动时注册，结束时取消）。
+     */
+    public void startDownedAggroClearTask() {
+        if (downedAggroClearEvent != null && !downedAggroClearEvent.isCancelled()) {
+            downedAggroClearEvent.cancel();
+        }
+        downedAggroClearEvent = new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (!isStart) {
+                    this.cancel();
+                    return;
+                }
+                if (downedPlayers.isEmpty()) {
+                    return;
+                }
+                Set<World> worlds = new HashSet<>();
+                for (UUID uuid : downedPlayers) {
+                    Player p = Bukkit.getPlayer(uuid);
+                    if (p != null && p.isOnline()) {
+                        worlds.add(p.getWorld());
+                    }
+                }
+                for (World world : worlds) {
+                    for (Mob mob : world.getEntitiesByClass(Mob.class)) {
+                        if (mob.getTarget() instanceof Player target && isDowned(target)) {
+                            mob.setTarget(null);
+                            if (mob instanceof Wolf wolf) {
+                                wolf.setAngry(false);
+                            }
+                        }
+                    }
+                }
+            }
+        }.runTaskTimer(instance, 10, 10);
     }
 }

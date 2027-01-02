@@ -25,6 +25,8 @@ public class Bankgameinit {
         bankgame.playerJobs.clear();
         bankgame.downedPlayers.clear();
         bankgame.laydownSessions.clear();
+        bankgame.carryingPlayers.clear();
+        bankgame.carryStartTimeMs.clear();
         bankgame.lootedBarrels.clear();
         bankgame.openedBarrelLocations.clear();
 

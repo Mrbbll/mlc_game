@@ -260,7 +260,7 @@ public class SandgameConfig {
         prices.put("endpeal", 1000);
         prices.put("coingen", 400);
         prices.put("coingenfast", 400);
-        prices.put("bomb", 300);
+        prices.put("bomb", 150);
         prices.put("tower", 300);
         prices.put("towerdmg", 300);
         prices.put("towerarmor", 100);
